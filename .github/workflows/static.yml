@@ -1,28 +1,32 @@
-# Simple workflow for deploying static content to GitHub Pages
-name: Deploy static content to Pages
+# Publishes the KEX landing page to GitHub Pages: https://ram-ft.github.io/kex/
+#
+# Only the landing page and its fonts are published (not the whole repository).
+# "Sign in" points at the live KEX site in KEX_URL.
+name: Deploy landing page to Pages
 
 on:
-  # Runs on pushes targeting the default branch
   push:
     branches: ["main"]
-
-  # Allows you to run this workflow manually from the Actions tab
+    paths:
+      - "public/landing.html"
+      - "public/fonts/**"
+      - ".github/workflows/static.yml"
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
+env:
+  # The live KEX server the landing page's "Sign in" buttons open.
+  KEX_URL: https://kex-0td1.onrender.com
+
 jobs:
-  # Single deploy job since we're just deploying
   deploy:
     environment:
       name: github-pages
@@ -31,13 +35,28 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Build the landing page
+        run: |
+          mkdir -p _site/fonts
+          cp public/fonts/Geist-Variable.woff2 public/fonts/GeistMono-Variable.woff2 public/fonts/OFL-Geist.txt _site/fonts/
+          # Fonts load from next to the page (Pages serves it under /kex/), and Sign in opens the live site.
+          sed -e 's#url("/fonts/#url("fonts/#g' \
+              -e "s#href=\"/login\"#href=\"$KEX_URL/login\"#g" \
+              public/landing.html > _site/index.html
+          touch _site/.nojekyll
+          # Fail if anything still points at this server's root.
+          if grep -nE '(href|src)="/[a-z]|url\("/' _site/index.html; then echo "root-relative link left"; exit 1; fi
+          ls -la _site _site/fonts
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
-          path: '.'
+          path: _site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
