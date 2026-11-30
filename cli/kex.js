@@ -23,7 +23,8 @@ const VERSION = (() => {
   }
   return '0.0.0';
 })();
-const DEFAULT_SERVER = 'http://localhost:3000';
+// The server `kex login` suggests when you don't name one (override with KEX_SERVER).
+const DEFAULT_SERVER = process.env.KEX_SERVER || 'https://kex-0td1.onrender.com';
 const REMOTE = 'origin';
 
 // ───────── output ─────────
@@ -62,7 +63,7 @@ function saveConfig(c) {
 // ───────── URLs ─────────
 export function normalizeServer(input) {
   let s = String(input || '').trim();
-  if (!s) throw new CliError('Give the server address, for example: kex login http://localhost:3000');
+  if (!s) throw new CliError('Give the server address, for example: kex login https://kex-0td1.onrender.com');
   if (!/^https?:\/\//i.test(s)) s = (/^(localhost|127\.|\[::1\])/i.test(s) ? 'http://' : 'https://') + s;
   let u;
   try { u = new URL(s); } catch { throw new CliError(`"${input}" is not a valid server address.`); }
@@ -73,11 +74,11 @@ export function normalizeServer(input) {
 /** Accepts …/owner/name.repo, …/owner/name.git, or the repository's web page address. */
 export function parseRepoUrl(input) {
   let u;
-  try { u = new URL(String(input || '').trim()); } catch { throw new CliError(`"${input}" is not a repository address.`, 'It looks like http://localhost:3000/owner/name.repo'); }
+  try { u = new URL(String(input || '').trim()); } catch { throw new CliError(`"${input}" is not a repository address.`, 'It looks like https://kex-0td1.onrender.com/owner/name.repo'); }
   if (!/^https?:$/.test(u.protocol)) throw new CliError('Only http:// and https:// repository addresses are supported.');
   if (u.username || u.password) throw new CliError('Leave the user name and password out of the address. kex uses the token from kex login.');
   const parts = u.pathname.split('/').filter(Boolean);
-  if (parts.length < 2) throw new CliError(`"${input}" doesn't name a repository.`, 'It looks like http://localhost:3000/owner/name.repo');
+  if (parts.length < 2) throw new CliError(`"${input}" doesn't name a repository.`, 'It looks like https://kex-0td1.onrender.com/owner/name.repo');
   const owner = parts[0];
   const name = parts[1].replace(/\.(repo|git)$/i, '');
   const ok = /^[A-Za-z0-9_.-]{1,100}$/;
@@ -252,7 +253,7 @@ async function status() {
 
 async function connect(args) {
   const target = args._[0];
-  if (!target) throw new CliError('Usage: kex connect <repo url>', 'Example: kex connect http://localhost:3000/ram/kex.repo');
+  if (!target) throw new CliError('Usage: kex connect <repo url>', 'Example: kex connect https://kex-0td1.onrender.com/ram/kex.repo');
   const repo = parseRepoUrl(target);
   const host = requireHost(repo.origin);
 
@@ -564,7 +565,7 @@ ${bold('Usage')}
   kex login [server]                 sign in with an access token (needs the "repo" scope)
   kex connect <repo url> [--create] [--public] [--force]
                                      link this folder to a repository, e.g.
-                                     kex connect http://localhost:3000/ram/kex.repo
+                                     kex connect https://kex-0td1.onrender.com/ram/kex.repo
   kex push [remote] [branch] [-m "message"]
                                      commit every change in this folder and push it
   kex pull [remote] [branch] [--rebase] [--allow-unrelated-histories]
