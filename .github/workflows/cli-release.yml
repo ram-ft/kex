@@ -1,0 +1,117 @@
+# Builds the kex CLI as standalone programs (no Node.js needed on the user's computer)
+# and publishes them as a GitHub Release. The installers (install.ps1 / install.sh)
+# download from the latest release.
+#
+# Release a new version:
+#   1. bump "version" in cli/package.json
+#   2. git tag cli-v<version> && git push origin cli-v<version>
+# "Run workflow" (manual) builds and tests the programs without publishing.
+name: Release kex CLI
+
+on:
+  push:
+    tags: ['cli-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: kex-windows-x64.exe
+          - os: ubuntu-latest
+            asset: kex-linux-x64
+          - os: macos-latest
+            asset: kex-macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bundle kex into one script
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./cli/package.json').version")
+          mkdir -p build
+          npx --yes esbuild@0.24.0 cli/kex.js --bundle --platform=node --format=cjs --target=node22 \
+            --define:__KEX_STANDALONE__=true --define:__KEX_VERSION__="\"$VERSION\"" \
+            --log-override:empty-import-meta=silent --outfile=build/kex.cjs
+          echo '{ "main": "build/kex.cjs", "output": "build/sea.blob", "disableExperimentalSEAWarning": true }' > build/sea.json
+          node --experimental-sea-config build/sea.json
+
+      - name: Build the program (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cp "$(command -v node)" "build/${{ matrix.asset }}"
+          npx --yes postject@1.0.0-alpha.6 "build/${{ matrix.asset }}" NODE_SEA_BLOB build/sea.blob \
+            --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
+
+      - name: Build the program (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cp "$(command -v node)" "build/${{ matrix.asset }}"
+          codesign --remove-signature "build/${{ matrix.asset }}"
+          npx --yes postject@1.0.0-alpha.6 "build/${{ matrix.asset }}" NODE_SEA_BLOB build/sea.blob \
+            --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2 --macho-segment-name NODE_SEA
+          codesign --sign - "build/${{ matrix.asset }}"
+
+      - name: Build the program (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          node -e "require('fs').copyFileSync(process.execPath, 'build/${{ matrix.asset }}')"
+          npx --yes postject@1.0.0-alpha.6 "build/${{ matrix.asset }}" NODE_SEA_BLOB build/sea.blob \
+            --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          chmod +x "build/${{ matrix.asset }}" || true
+          "./build/${{ matrix.asset }}" --version
+          "./build/${{ matrix.asset }}" help | head -5
+          # Without a login, push must explain what to do instead of crashing.
+          mkdir -p /tmp/kex-smoke && cd /tmp/kex-smoke && git init -q .
+          if "$GITHUB_WORKSPACE/build/${{ matrix.asset }}" push; then echo "expected a failure"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: build/${{ matrix.asset }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/cli-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#cli-v}"
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --latest \
+            --title "kex CLI $VERSION" \
+            --notes "Install without Node.js:
+
+          Windows (PowerShell):  irm https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/install.ps1 | iex
+          macOS / Linux:         curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/install.sh | sh
+
+          With Node.js:  npm install -g kex-git-cli
+
+          Git must be installed. Checksums are in SHA256SUMS.txt."

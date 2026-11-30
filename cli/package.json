@@ -1,0 +1,24 @@
+{
+  "name": "kex-git-cli",
+  "version": "0.1.0",
+  "description": "kex: connect a folder to a KEX repository and push, pull and branch from the terminal",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "bin": {
+    "kex": "kex.js"
+  },
+  "files": [
+    "kex.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "keywords": ["kex", "git", "cli", "code-hosting", "self-hosted"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ram-ft/kex.git",
+    "directory": "cli"
+  },
+  "homepage": "https://github.com/ram-ft/kex#the-kex-command"
+}

@@ -15,7 +15,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8')).version;
+// Standalone builds (kex.exe) define __KEX_STANDALONE__ and __KEX_VERSION__ at build time;
+// the npm package and `npm link` read the version from the nearest package.json.
+const STANDALONE = typeof __KEX_STANDALONE__ !== 'undefined' && __KEX_STANDALONE__;
+const VERSION = (() => {
+  if (typeof __KEX_VERSION__ !== 'undefined') return __KEX_VERSION__;
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  for (const p of [path.join(here, 'package.json'), path.join(here, '..', 'package.json')]) {
+    try { return JSON.parse(fs.readFileSync(p, 'utf8')).version; } catch { /* try the next one */ }
+  }
+  return '0.0.0';
+})();
 const DEFAULT_SERVER = 'http://localhost:3000';
 const REMOTE = 'origin';
 
@@ -603,8 +613,15 @@ async function main(argv) {
   await run(parseArgs(rest));
 }
 
-if (process.argv[1] && samePath(fs.realpathSync(process.argv[1]), fileURLToPath(import.meta.url))) {
-  main(process.argv.slice(2)).catch((err) => {
+const isMain = () => {
+  if (STANDALONE) return true;
+  try { return Boolean(process.argv[1]) && samePath(fs.realpathSync(process.argv[1]), fileURLToPath(import.meta.url)); } catch { return false; }
+};
+if (isMain()) {
+  // In a standalone build the program path may appear once or twice at the start of argv.
+  let args = process.argv.slice(1);
+  if (STANDALONE) { while (args.length && samePath(args[0], process.execPath)) args = args.slice(1); } else args = args.slice(1);
+  main(args).catch((err) => {
     if (err instanceof CliError) {
       console.error(red('✖'), err.message);
       if (err.hint) console.error(dim(err.hint));
