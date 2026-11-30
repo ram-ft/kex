@@ -23,6 +23,7 @@ function checkProductionConfig() {
   if (config.supabase.url && !/^https:\/\//.test(config.supabase.url)) problems.push('SUPABASE_URL must be an https:// URL.');
   if (Boolean(config.supabase.url) !== Boolean(config.supabase.anonKey)) problems.push('Set both SUPABASE_URL and SUPABASE_ANON_KEY, or neither.');
   if (!config.passwordLogin && !config.supabase.url) problems.push('KEX_PASSWORD_LOGIN=false needs Supabase sign-in configured, or nobody could sign in.');
+  if (config.backup.enabled && !(config.supabase.url && config.backup.serviceKey)) problems.push('KEX_BACKUP=supabase needs SUPABASE_URL and SUPABASE_SERVICE_KEY.');
   if (problems.length) {
     for (const p of problems) log.error(`config: ${p}`);
     process.exit(1);
@@ -30,10 +31,12 @@ function checkProductionConfig() {
 }
 checkProductionConfig();
 
-const db = await createDb({ url: config.databaseUrl, dataDir: config.dataDir });
+const db = await createDb({ url: config.databaseUrl, dataDir: config.dataDir, ca: config.databaseCa, pool: config.databasePool });
 await migrate(db, (m) => log.info(`db: ${m}`));
 
 const app = createApp({ db, config, log });
+// Hosts without a lasting disk start empty: rebuild repositories from the backup first.
+if (app.backup) await app.backup.restore();
 app.worker.start();
 const server = http.createServer(app);
 server.requestTimeout = 15 * 60_000; // large git pushes; slow bodies are still bounded by headersTimeout

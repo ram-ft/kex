@@ -7,6 +7,7 @@ import { initBare, resolveCommit, listFiles, readBlob, log, commitChanges, GitEr
 import { commitAuthor } from './repoContents.js';
 import { audit } from '../lib/audit.js';
 import { buildAutoWiki } from '../services/autoWiki.js';
+import { queueBackup } from '../services/backup.js';
 
 // The wiki is its own bare git repository (<id>.wiki.git): one Markdown file per page.
 const BRANCH = 'main';
@@ -98,6 +99,7 @@ export function register(router) {
       throw err;
     }
     await audit(ctx.db, ctx, 'wiki.edit', { targetType: 'repository', targetId: repo.id, meta: { page: slug } });
+    await queueBackup(ctx.db, { repoId: repo.id, kind: 'wiki' });
     ctx.status = oldSlug ? 200 : 201;
     return { slug };
   });
@@ -155,6 +157,7 @@ export function register(router) {
         throw err;
       }
       await audit(ctx.db, ctx, 'wiki.auto', { targetType: 'repository', targetId: repo.id, meta: { created, replaced } });
+      await queueBackup(ctx.db, { repoId: repo.id, kind: 'wiki' });
     }
     ctx.status = created.length ? 201 : 200;
     return { created, replaced, skipped, home: 'Home' };
@@ -175,6 +178,7 @@ export function register(router) {
       if (err instanceof GitError) throw conflict('The wiki changed while deleting. Reload and try again.');
       throw err;
     }
+    await queueBackup(ctx.db, { repoId: repo.id, kind: 'wiki' });
     return { ok: true };
   });
 

@@ -3,6 +3,7 @@ import { PERMISSION_LEVELS, atLeast } from '../auth/permissions.js';
 import { repoDir } from '../git/storage.js';
 import { listRefs, revListCount, git, ZERO_OID, invalidateRefs } from '../git/git.js';
 import { computeLanguages } from '../git/languages.js';
+import { queueBackup } from './backup.js';
 
 export const REPO_NAME_RE = /^[A-Za-z0-9._-]{1,100}$/;
 
@@ -68,6 +69,8 @@ export async function refreshRepository(db, dataDir, { repoId, actorId }) {
   if (!repo) return;
   const dir = repoDir(dataDir, repoId);
   invalidateRefs(dir);
+  // Every push, web edit, merge or fork passes through here: keep the backup current.
+  await queueBackup(db, { repoId, kind: 'repo' });
   const { branches } = await listRefs(dir);
   const cached = new Map((await db.many(`SELECT name, head_sha FROM branches WHERE repo_id = $1`, [repoId])).map((b) => [b.name, b.head_sha]));
 

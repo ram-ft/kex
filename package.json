@@ -17,7 +17,8 @@
     "migrate": "node server/db/migrate-cli.js",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "loadtest": "node scripts/loadtest.js",
-    "runner": "node runner/kex-runner.js"
+    "runner": "node runner/kex-runner.js",
+    "backup": "node server/backup-cli.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.17",

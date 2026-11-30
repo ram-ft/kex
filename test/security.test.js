@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { startTestServer } from './helpers.js';
 import { runMaintenance } from '../server/services/maintenance.js';
 
@@ -148,7 +149,8 @@ test('metrics require their token; health reports components', async () => {
   const h = await (await fetch(`${t.base}/api/health`)).json();
   assert.equal(h.status, 'ok');
   assert.equal(h.db.ok, true);
-  assert.match(h.db.migration, /^005_/);
+  const latest = fs.readdirSync(new URL('../server/db/migrations/', import.meta.url)).filter((f) => f.endsWith('.sql')).sort().at(-1);
+  assert.equal(h.db.migration, latest.replace(/\.sql$/, ''), 'health reports the newest migration');
 });
 
 test('maintenance removes expired sessions and old job rows', async () => {

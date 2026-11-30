@@ -11,6 +11,7 @@ import { seedLabels } from '../services/issues.js';
 import { getRepoPermission } from '../services/repos.js';
 import { atLeast } from '../auth/permissions.js';
 import { streamRepoEvents } from '../lib/live.js';
+import { queueBackup } from '../services/backup.js';
 
 const PERMISSIONS = ['read', 'triage', 'write', 'maintain', 'admin'];
 
@@ -222,6 +223,7 @@ export function register(router, { worker, objects }) {
       `SELECT a.storage_key FROM release_assets a JOIN releases r ON r.id = a.release_id WHERE r.repo_id = $1`, [repo.id]);
     await ctx.db.query(`DELETE FROM repositories WHERE id = $1`, [repo.id]);
     await removeRepoDir(ctx.config.dataDir, repo.id);
+    await queueBackup(ctx.db, { repoId: repo.id, kind: 'delete' });
     for (const a of assets) await objects.delete(a.storage_key);
     await audit(ctx.db, ctx, 'repo.delete', { targetType: 'repository', targetId: repo.id, meta: { name: `${repo.owner}/${repo.name}` } });
     return { ok: true };

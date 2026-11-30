@@ -1,0 +1,39 @@
+# Render Blueprint: deploys KEX from this GitHub repository on Render's free plan.
+# In Render: New → Blueprint → pick this repository. Fill in the values marked "sync: false"
+# in the Render dashboard (they are secrets and are never stored in git).
+#
+# The free plan has no lasting disk, so KEX keeps the database in Supabase PostgreSQL and
+# backs repositories/uploads up to Supabase Storage, restoring them on every start.
+services:
+  - type: web
+    name: kex
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: KEX_TRUST_PROXY
+        value: "1"
+      # Supabase sign-in (public values).
+      - key: SUPABASE_URL
+        value: https://pybtbxqaubgqafzqhxbp.supabase.co
+      - key: SUPABASE_ANON_KEY
+        value: sb_publishable_1AIkPWhrJzW4o1-wLwF-2w_CAFEkSOH
+      - key: SUPABASE_PROVIDERS
+        value: ""
+      # Backups of repositories and uploads to Supabase Storage.
+      - key: KEX_BACKUP
+        value: supabase
+      # ── Secrets: set these in the Render dashboard ──
+      # Supabase → Connect → "Session pooler" connection string (with your database password).
+      - key: DATABASE_URL
+        sync: false
+      # Supabase → Project Settings → Database → SSL certificate: paste the whole PEM text.
+      - key: KEX_DATABASE_CA
+        sync: false
+      # Supabase → Project Settings → API Keys → a *secret* key (sb_secret_…). Server only.
+      - key: SUPABASE_SERVICE_KEY
+        sync: false

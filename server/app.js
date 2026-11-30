@@ -32,6 +32,7 @@ import * as insightRoutes from './routes/insights.js';
 import * as avatarRoutes from './routes/avatars.js';
 import { emitWebhook, emitIssueWebhook, dispatchWebhook, deliverWebhook } from './services/webhooks.js';
 import { publish as publishLive } from './lib/live.js';
+import { createBackup, queueBackup } from './services/backup.js';
 import { isGitRequest, handleGitHttp } from './git/http.js';
 import { createWorker } from './workers/queue.js';
 import { refreshRepository } from './services/repos.js';
@@ -79,6 +80,7 @@ export function createApp({ db, config, log: baseLog = console }) {
     for (const fn of onPushHooks) await fn(payload, pushes);
     return result;
   }
+  const backup = createBackup({ config, db, log });
   // Background jobs run in-process; index.js starts polling, tests call drain().
   const worker = createWorker(db, {
     'repo.refresh': (payload) => refreshAndReact(payload),
@@ -93,10 +95,13 @@ export function createApp({ db, config, log: baseLog = console }) {
       if (rel) await emitWebhook(db, rel.repo_id, 'release', { action: 'published', release: { tag_name: rel.tag_name, name: rel.name, body: rel.body, prerelease: rel.is_prerelease, author: rel.username } }, worker);
     },
     'webhook.dispatch': (payload) => dispatchWebhook(db, payload),
+    'backup.run': (payload) => backup?.run(payload),
     'webhook.deliver': (payload) => deliverWebhook(db, config, payload),
   }, { log });
   installHooks(config.dataDir);
   const objects = new LocalObjectStore(path.join(config.dataDir, 'objects'));
+  // Uploaded files are copied to the backup too (when backups are on).
+  objects.onChange = (key, action) => { queueBackup(db, { key, action }).then(() => worker.kick()); };
   for (const mod of [authRoutes, supabaseAuthRoutes, userRoutes, accountRoutes, notificationRoutes, searchRoutes, repoRoutes, repoContentRoutes, issueRoutes,
     forkRoutes, exploreRoutes, orgRoutes, releaseRoutes, wikiRoutes, projectRoutes, tokenRoutes, hookRoutes, actionRoutes, packageRoutes, insightRoutes, avatarRoutes]) {
     mod.register(router, { worker, objects, onPushHooks, onIssueHooks, db, config, refreshAndReact });
@@ -269,6 +274,7 @@ export function createApp({ db, config, log: baseLog = console }) {
     return handleStatic(req, res, url);
   };
   handler.limiter = limiter;
+  handler.backup = backup;
   handler.metrics = metrics;
   handler.router = router;
   handler.worker = worker;

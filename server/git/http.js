@@ -13,6 +13,7 @@ import { listRules } from '../services/protection.js';
 import { authenticateToken } from '../auth/tokens.js';
 import { sha256 } from '../http/security.js';
 import { publish } from '../lib/live.js';
+import { queueBackup } from '../services/backup.js';
 
 // Smart HTTP Git transport: /<owner>/<repo>(.repo)/info/refs?service=...,
 // (".git" and no suffix are accepted too, so older remotes keep working)
@@ -187,6 +188,10 @@ export async function handleGitHttp(req, res, url, { db, config, limiter, worker
         await enqueue(db, 'repo.refresh', { repoId: repo.id, actorId: user.id });
         worker?.kick();
       } catch (err) { console.error('[git-http] failed to enqueue refresh', err); }
+    }
+    if (isPush && isWiki && req.method === 'POST' && code === 0) {
+      await queueBackup(db, { repoId: repo.id, kind: 'wiki' });
+      worker?.kick();
     }
     if (!headersDone && !res.headersSent) deny(res, 500, 'Git backend error.');
     else res.end();

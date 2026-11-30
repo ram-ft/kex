@@ -42,10 +42,21 @@ async function createPglite({ dataDir, memory }) {
   return db;
 }
 
-async function createPg({ url }) {
+// TLS for PostgreSQL: with a CA certificate the server is verified; without one, a
+// connection string's own sslmode setting applies.
+function sslOptions(ca) {
+  if (!ca) return undefined;
+  const pem = ca.includes('BEGIN CERTIFICATE') ? ca : fs.readFileSync(ca, 'utf8');
+  return { ca: pem, rejectUnauthorized: true };
+}
+
+async function createPg({ url, ca, pool: max = 10 }) {
   const { default: pg } = await import('pg');
   pg.types.setTypeParser(20, (v) => Number(v));
-  const pool = new pg.Pool({ connectionString: url, max: 20 });
+  const ssl = sslOptions(ca);
+  // A CA certificate replaces any sslmode in the URL (pg would otherwise override our options).
+  const connectionString = ssl ? url.replace(/([?&])sslmode=[^&]*&?/, '$1').replace(/[?&]$/, '') : url;
+  const pool = new pg.Pool({ connectionString, max, ...(ssl ? { ssl } : {}) });
   const db = wrap({ query: (t, p) => pool.query(t, p), exec: (t) => pool.query(t) });
   db.tx = async (fn) => {
     const client = await pool.connect();
@@ -66,8 +77,8 @@ async function createPg({ url }) {
   return db;
 }
 
-export async function createDb({ url, dataDir, memory = false }) {
-  return url ? createPg({ url }) : createPglite({ dataDir, memory });
+export async function createDb({ url, dataDir, memory = false, ca = '', pool = 10 }) {
+  return url ? createPg({ url, ca, pool }) : createPglite({ dataDir, memory });
 }
 
 export const isUniqueViolation = (err) => err?.code === '23505';

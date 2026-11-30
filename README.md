@@ -76,6 +76,12 @@ The token is stored in your user profile (`%APPDATA%\kex-repo\hosts.json` on Win
 `~/.config/kex-repo/hosts.json` on Linux) and given to Git per push through environment variables, so it
 never appears in `.git/config`, the remote URL or a command line. `KEX_TOKEN` overrides it for scripts.
 
+## Free hosting (Render + Supabase)
+
+To put KEX online for free, deployed from GitHub, follow [docs/HOSTING_RENDER.md](docs/HOSTING_RENDER.md). It uses
+Supabase for the database and login, and backs repositories up to Supabase Storage
+(`KEX_BACKUP=supabase`), because Render's free plan has no lasting disk.
+
 ## Sign-in with Supabase
 
 KEX can use [Supabase Auth](https://supabase.com/docs/guides/auth) for website sign-in: email and
@@ -158,6 +164,11 @@ settings (no PostgreSQL, non-HTTPS origin, short secrets).
 | `SUPABASE_URL` / `SUPABASE_ANON_KEY` | *(unset → off)* | Sign-in with Supabase Auth: project URL and anon/publishable key |
 | `SUPABASE_PROVIDERS` | *(none)* | OAuth providers enabled in Supabase to show as buttons, e.g. `google,github` |
 | `KEX_PASSWORD_LOGIN` | `true` | KEX's own username/password sign-in; `false` makes Supabase the only way in |
+| `KEX_BACKUP` | *(unset → off)* | `supabase`: back up repositories, wikis and uploads to Supabase Storage and restore them on start |
+| `SUPABASE_SERVICE_KEY` | *(unset)* | Supabase **secret** key, server-side only, used for backups |
+| `KEX_BACKUP_BUCKET` | `kex-backup` | Private Storage bucket for backups (created automatically) |
+| `KEX_DATABASE_CA` | *(unset)* | PostgreSQL CA certificate (PEM text or file path) to verify TLS, e.g. Supabase's |
+| `KEX_DATABASE_POOL` | `10` | Maximum PostgreSQL connections |
 
 ## Layout
 

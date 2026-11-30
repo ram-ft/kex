@@ -42,6 +42,7 @@ export class LocalObjectStore {
     try {
       await pipeline(source, meter, fs.createWriteStream(tmp, { flags: 'wx' }));
       await fs.promises.rename(tmp, file);
+      this.onChange?.(key, 'put');
     } catch (err) {
       await fs.promises.rm(tmp, { force: true });
       throw err;
@@ -59,5 +60,6 @@ export class LocalObjectStore {
 
   async delete(key) {
     await fs.promises.rm(this.#file(key), { force: true });
+    this.onChange?.(key, 'delete');
   }
 }
