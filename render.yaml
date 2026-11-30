@@ -9,6 +9,8 @@ services:
     name: kex
     runtime: docker
     plan: free
+    # Closest Render region to the Supabase project (Tokyo) and to India. Can't be changed later.
+    region: singapore
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
     autoDeploy: true
