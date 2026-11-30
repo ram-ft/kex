@@ -1,223 +1,505 @@
 # KEX
 
-A self-hostable, open-source code hosting platform. Plain HTML, CSS and JavaScript
-in the browser, a dependency-light Node.js server, PostgreSQL for data and real Git
-repositories on disk.
+**A self-hosted, open-source code hosting platform.** Real Git repositories, issues, wikis,
+releases, CI and a command-line tool, all on a server you control. The browser app is plain HTML,
+CSS and JavaScript with no build step. The server is dependency-light Node.js, PostgreSQL holds the
+data, and repositories are real bare Git repositories on disk.
 
-> Status: **All eight roadmap phases are implemented.** Accounts, profiles (with avatar
-> uploads), notifications, search; Git hosting over HTTPS; issues,
-> merges, forks, branch protection; explore, organizations and teams, releases, wikis,
-> project boards; tokens and REST API ([docs/API.md](docs/API.md)), webhooks, CI
-> ([docs/CI.md](docs/CI.md)), packages, insights; and production readiness: structured
-> logs, metrics, health checks, maintenance jobs, Docker/systemd/nginx deployment
-> ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)), security policy ([SECURITY.md](SECURITY.md)).
-> Not yet: SSH transport, two-factor authentication, CI secrets.
+**Live:** https://kex-0td1.onrender.com (free hosting: the first visit after a quiet period takes
+about a minute while the server wakes up).
 
-## Requirements
+| | |
+|---|---|
+| **Git hosting** | Clone and push over HTTPS (`…/owner/repo.repo`), branch protection, forks, archives |
+| **Collaboration** | Issues, labels, milestones, assignees, mentions, project boards, wikis (with **Auto wiki**) |
+| **Releases & packages** | Releases with assets, package registry |
+| **Automation** | Personal access tokens, REST API, signed webhooks, CI runner |
+| **Live updates** | Pushes, issues and CI runs appear without reloading (Server-Sent Events) |
+| **`kex` CLI** | `kex login`, `kex connect`, `kex push`, `kex pull`, `kex branch` |
+| **Sign-in** | KEX accounts and/or **Supabase Auth** (email, password reset, Google, GitHub …) |
+| **Hosting** | Docker, systemd + nginx, or **free on Render + Supabase** with automatic repository backups |
 
-- Node.js 22.5 or newer
-- Git 2.30 or newer on the PATH (KEX runs `git` and `git http-backend`)
-- PostgreSQL 15+ for production. Development and tests use an embedded PGlite
-  database, so nothing else needs installing.
+---
 
-## Run locally
+## Contents
+
+- [Architecture](#architecture)
+- [Quick start (local)](#quick-start-local)
+- [The `kex` command](#the-kex-command)
+- [Using plain Git](#using-plain-git)
+- [Sign-in with Supabase](#sign-in-with-supabase)
+- [Hosting](#hosting)
+- [Configuration](#configuration)
+- [Project layout](#project-layout)
+- [Security](#security)
+- [Testing](#testing)
+- [License](#license)
+
+---
+
+## Architecture
+
+### System map
+
+Everything talks HTTPS to one Node.js process. The process serves the web app, the JSON API, Git's
+smart HTTP protocol and live event streams, and runs a background job worker.
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    B["Browser<br/>web app"]
+    CLI["kex CLI"]
+    G["git client"]
+    R["CI runner<br/>kex-runner"]
+  end
+
+  subgraph KEX["KEX server · Node.js"]
+    direction TB
+    H["HTTP router<br/>security headers, CSRF, rate limits"]
+    API["JSON API<br/>/api/..."]
+    GIT["Git smart HTTP<br/>git http-backend"]
+    SSE["Live events<br/>Server-Sent Events"]
+    STATIC["Static web app<br/>public/"]
+    W["Job worker<br/>refresh, webhooks, notify, backup"]
+  end
+
+  subgraph Storage["Data"]
+    DB[("PostgreSQL<br/>or embedded PGlite")]
+    REPOS[("Bare Git repositories<br/>data/repos")]
+    OBJ[("Uploads<br/>data/objects")]
+  end
+
+  subgraph Supabase["Supabase (optional)"]
+    AUTH["Auth<br/>sign-in, email"]
+    BAK["Storage<br/>repository backups"]
+  end
+
+  B --> H
+  CLI --> H
+  G --> H
+  R --> H
+  H --> API
+  H --> GIT
+  H --> SSE
+  H --> STATIC
+  API --> DB
+  API --> OBJ
+  GIT --> REPOS
+  W --> DB
+  W --> REPOS
+  API -. "sign-in" .-> AUTH
+  W -. "backup" .-> BAK
+```
+
+### Inside the server
+
+```mermaid
+flowchart TB
+  REQ["Request"] --> SEC["http/security.js<br/>CSP, HSTS, CSRF, Origin checks"]
+  SEC --> ROUTE{"Path"}
+  ROUTE -->|"/api/*"| AUTHN["auth/<br/>session cookie or Bearer token"]
+  ROUTE -->|"/owner/repo.repo/*"| GITH["git/http.js<br/>permission check, then git http-backend"]
+  ROUTE -->|"everything else"| APP["http/static.js<br/>the single-page app"]
+  AUTHN --> RT["routes/<br/>repos, issues, wiki, releases, orgs, tokens, hooks, actions ..."]
+  RT --> SVC["services/<br/>repos, issues, protection, webhooks, autoWiki, supabase, backup"]
+  SVC --> DBL["db/<br/>pg or PGlite, migrations"]
+  SVC --> GITL["git/git.js<br/>git subprocesses, capped concurrency"]
+  GITH --> HOOK["pre-receive hook<br/>branch protection"]
+  GITH --> Q["jobs queue<br/>FOR UPDATE SKIP LOCKED"]
+  Q --> WK["workers/<br/>repo.refresh, notify, webhooks, backup.run"]
+  WK --> LIVE["lib/live.js<br/>publish to open tabs"]
+```
+
+### What happens on a push
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as kex push / git push
+  participant K as KEX server
+  participant Git as git http-backend
+  participant Hook as pre-receive hook
+  participant Job as job worker
+  participant Tab as open browser tabs
+  participant SB as Supabase Storage
+
+  U->>K: POST /owner/repo.repo/git-receive-pack (token)
+  K->>K: check token and write permission
+  K-->>Tab: live: push.started (thin progress bar)
+  K->>Git: stream the push
+  Git->>Hook: refs to update
+  alt protected branch rule broken
+    Hook-->>Git: reject (force push / deletion)
+    K-->>Tab: live: push.rejected (error card with reason)
+  else accepted
+    Git-->>K: done
+    K->>Job: queue repo.refresh
+    Job->>Job: update branches, languages, default branch
+    Job-->>Tab: live: repo.updated (new rows glow)
+    Job->>Job: webhooks, CI runs, notifications
+    Job->>SB: backup.run (git bundle of the repository)
+  end
+  K-->>U: result
+```
+
+### Sign-in with Supabase
+
+The KEX server talks to Supabase. The browser never holds Supabase tokens, and every sign-in is
+confirmed by asking Supabase directly.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Browser
+  participant K as KEX server
+  participant S as Supabase Auth
+  participant DB as KEX database
+
+  B->>K: POST /api/auth/supabase/password (email, password)
+  K->>S: POST /auth/v1/token (publishable key)
+  S-->>K: access token
+  K->>S: GET /auth/v1/user (who is this?)
+  S-->>K: verified user id + email
+  K->>DB: find linked identity
+  alt already linked
+    K-->>B: KEX session cookie (HttpOnly)
+  else new person
+    K-->>B: "choose a username"
+    B->>K: POST /api/auth/supabase/finish (username)
+    K->>DB: create account + identity
+    K-->>B: KEX session cookie
+  else email belongs to an existing KEX account
+    K-->>B: "enter that account's KEX password once"
+    B->>K: POST /api/auth/supabase/finish (password)
+    K->>DB: link identity
+    K-->>B: KEX session cookie
+  end
+```
+
+Google, GitHub and other providers use the same flow through Supabase with **PKCE**: the one-time
+code only works in the browser that started the sign-in.
+
+### `kex` CLI workflow
+
+```mermaid
+flowchart LR
+  T["Website: Settings → Personal access tokens<br/>scope: repo"] --> L["kex login &lt;server&gt;"]
+  L --> C["kex connect &lt;server&gt;/owner/repo.repo<br/>--create to make it"]
+  C --> P["kex push<br/>commit everything + push"]
+  P --> PL["kex pull<br/>get changes from elsewhere"]
+  PL --> P
+  C --> BR["kex branch new demo<br/>kex branch switch main"]
+  BR --> P
+```
+
+### Free hosting map
+
+```mermaid
+flowchart LR
+  DEV["Your PC<br/>code + kex CLI"] -->|"git push"| GH["GitHub<br/>ram-ft/kex"]
+  GH -->|"auto deploy (render.yaml)"| RD["Render free web service<br/>Docker, Singapore"]
+  USERS["Visitors, kex CLI, git"] -->|"HTTPS"| RD
+  RD -->|"SQL over TLS<br/>Session pooler"| PG[("Supabase PostgreSQL")]
+  RD -->|"sign-in"| AU["Supabase Auth"]
+  RD -->|"backup after every change<br/>restore on every start"| ST[("Supabase Storage<br/>kex-backup bucket")]
+```
+
+Render's free plan has no lasting disk, so KEX copies every repository, wiki and upload to Supabase
+Storage, and rebuilds them before serving after a restart:
+
+```mermaid
+flowchart TB
+  START["Server starts<br/>empty disk"] --> MIG["Run database migrations"]
+  MIG --> LIST["List repositories in the database"]
+  LIST --> EACH{"On disk?"}
+  EACH -->|"no"| DL["Download repos/&lt;id&gt;.bundle<br/>and wikis/&lt;id&gt;.bundle"]
+  DL --> REB["git init --bare + fetch from the bundle"]
+  EACH -->|"yes"| NEXT["Next repository"]
+  REB --> NEXT
+  NEXT --> FILES["Restore missing uploads<br/>objects/..."]
+  FILES --> SERVE["Start serving"]
+```
+
+### Data model (core)
+
+```mermaid
+erDiagram
+  USERS ||--o{ SESSIONS : "signs in with"
+  USERS ||--o{ API_TOKENS : owns
+  USERS ||--o{ USER_IDENTITIES : "linked to (Supabase)"
+  NAMESPACES ||--|| USERS : "user namespace"
+  NAMESPACES ||--o| ORGANIZATIONS : "org namespace"
+  NAMESPACES ||--o{ REPOSITORIES : owns
+  REPOSITORIES ||--o{ BRANCHES : has
+  REPOSITORIES ||--o{ ISSUES : has
+  REPOSITORIES ||--o{ RELEASES : has
+  REPOSITORIES ||--o{ WEBHOOKS : has
+  REPOSITORIES ||--o{ WORKFLOW_RUNS : has
+  REPOSITORIES ||--o{ BRANCH_PROTECTIONS : has
+  REPOSITORIES ||--o{ REPOSITORY_COLLABORATORS : shares
+  ISSUES ||--o{ COMMENTS : has
+  ISSUES }o--o{ LABELS : tagged
+  WORKFLOW_RUNS ||--o{ WORKFLOW_JOBS : runs
+  RELEASES ||--o{ RELEASE_ASSETS : has
+```
+
+More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## Quick start (local)
+
+**Requirements:** Node.js 22.5+, and Git 2.38+ on the `PATH` (KEX runs `git` and
+`git http-backend`). No database to install: development uses an embedded PGlite database.
 
 ```sh
+git clone https://github.com/ram-ft/kex.git
+cd kex
 npm install
-npm start          # http://127.0.0.1:3000
+npm start                # http://127.0.0.1:3000
 ```
 
-Migrations run automatically at startup. Data lives in `./data` (git-ignored).
+Open http://127.0.0.1:3000/signup and create an account. Migrations run automatically, and all data
+lives in `./data` (git-ignored).
+
+| Command | What it does |
+|---|---|
+| `npm start` | Start the server |
+| `npm run dev` | Start and restart on server changes |
+| `npm test` | Run the test suite (76 tests) |
+| `npm run migrate` | Apply database migrations without starting |
+| `npm run loadtest` | Self-contained load test |
+| `npm run backup` | Upload all repositories and files to the Supabase backup now |
+| `npm run backup -- --restore` | Rebuild missing repositories and files from the backup |
+| `npm run runner -- …` | Start a CI runner (see [docs/CI.md](docs/CI.md)) |
+| `npm link` | Install the `kex` command on this computer |
+
+---
+
+## The `kex` command
+
+`kex` links a folder to a KEX repository and pushes it, with no website or Git knowledge needed.
+
+**Install once** (from the KEX folder):
 
 ```sh
-npm test           # 62 tests: API, git, permissions/security matrix, CI, frontend module checks
-npm run loadtest   # self-contained load test (own temporary server and data)
-npm run dev        # restart on server changes
-npm run migrate    # apply migrations without starting the server
+npm link
 ```
 
-Local test account used during development: username `devuser`, password
-`kex-dev-password-1` (only exists in your local `./data`).
-
-## The kex command
-
-`kex` links a folder to a KEX repository and pushes it, without opening the website.
-Install it once from this folder with `npm link`, then in any project folder:
+**Every project:**
 
 ```sh
-kex login http://localhost:3000                  # paste a token from Settings → Personal access tokens ("repo" scope)
-kex connect http://localhost:3000/<owner>/<repo>.repo   # add --create to make the repository (private unless --public)
-kex push                                         # commits every change and pushes; -m "message" for your own message
+# 1. Sign in with a token (website → Settings → Personal access tokens → scope "repo")
+kex login https://kex-0td1.onrender.com
+
+# 2. Link this folder to a repository (--create makes it; private unless --public)
+kex connect https://kex-0td1.onrender.com/<you>/<project>.repo --create
+
+# 3. Upload everything
+kex push -m "First version"
 ```
 
-To get changes made elsewhere (another computer, or edits on the website), run `kex pull origin main`
-(or just `kex pull`). If both sides changed the same lines, `kex pull` says which files conflict: fix them,
-delete the `<<<<<<<` `=======` `>>>>>>>` markers, and `kex push` finishes the merge. A folder that was
-started separately from the repository (for example, the repository was created on the website with a
-README) is joined to it automatically on the first `kex pull`.
-`kex push origin main` names the remote and branch explicitly.
+### Command reference
 
-Branches:
+| Command | What it does |
+|---|---|
+| `kex login [server]` | Sign in with a personal access token (needs the `repo` scope) |
+| `kex logout [server]` | Remove the saved token from this computer |
+| `kex status` | Show where you're signed in, the connected repository and the current branch |
+| `kex connect <url> [--create] [--public] [--force]` | Link this folder to a repository (`…/owner/repo.repo`) |
+| `kex push [remote] [branch] [-m "message"]` | Commit every change in the folder and push it |
+| `kex pull [remote] [branch] [--rebase]` | Bring the repository's latest commits into the folder |
+| `kex branch` | List branches here and on the server (`*` marks the current one) |
+| `kex branch new <name> [--from <branch>]` | Create a branch and switch to it |
+| `kex branch switch <name>` | Switch branch (downloads it if it only exists on the server) |
+| `kex branch delete <name> [--force]` | Delete a branch from this folder (not from the server) |
+| `kex help` | Show all commands |
+
+### Everyday examples
 
 ```sh
-kex branch                 # list branches here and on the server (* marks the current one)
-kex branch new demo        # create "demo" from the current branch and switch to it (--from main to pick another)
-kex branch switch main     # switch; a branch that exists only on the server is downloaded first
-kex branch delete demo     # delete from this folder only (--force if it has unmerged commits)
+kex pull origin main              # get changes made on another computer or the website
+kex branch new demo               # try something on a separate branch
+kex push                          # uploads "demo"
+kex branch switch main            # back to main (files switch with it)
+kex push origin main -m "Fix"     # name the remote and branch explicitly
 ```
 
-After `kex branch new demo`, `kex push` uploads `demo`, and `kex pull` follows it. Uncommitted changes
-move with you to a new branch. A switch that would overwrite them stops and asks you to `kex push` first.
+**How it keeps you safe:**
+- **The token stays hidden.** It's stored in your user profile (`%APPDATA%\kex-repo\hosts.json` on
+  Windows, `~/.config/kex-repo/hosts.json` on Linux and macOS) and handed to Git per command through
+  environment variables. It never appears in `.git/config`, the remote URL or a command line.
+  `KEX_TOKEN` overrides it for scripts.
+- **Secrets aren't uploaded by accident.** `kex push` refuses files that look like secrets (`.env`,
+  `*.pem`, `id_rsa` …) unless they're in `.gitignore` or you pass `--allow-secrets`. It also refuses
+  files that still contain merge-conflict markers.
+- **Pulls handle the awkward cases for you.** `kex pull` joins a folder that was started separately
+  from the repository automatically, and names the files that conflict.
+- **Switching branches won't lose work.** It stops if it would overwrite changes you haven't pushed.
 
-`kex status` shows where you're logged in, connected, and which branch you're on; `kex logout` removes the saved token.
-`kex connect` refuses a folder that sits inside another Git repository, and `kex push` refuses files
-that look like secrets (`.env`, `*.pem`, `id_rsa` …) unless they are in `.gitignore` or you pass `--allow-secrets`.
-The token is stored in your user profile (`%APPDATA%\kex-repo\hosts.json` on Windows,
-`~/.config/kex-repo/hosts.json` on Linux) and given to Git per push through environment variables, so it
-never appears in `.git/config`, the remote URL or a command line. `KEX_TOKEN` overrides it for scripts.
+---
 
-## Free hosting (Render + Supabase)
+## Using plain Git
 
-To put KEX online for free, deployed from GitHub, follow [docs/HOSTING_RENDER.md](docs/HOSTING_RENDER.md). It uses
-Supabase for the database and login, and backs repositories up to Supabase Storage
-(`KEX_BACKUP=supabase`), because Render's free plan has no lasting disk.
+Repositories are real Git repositories. Clone and push over HTTPS with your KEX username, using a
+personal access token as the password:
+
+```sh
+git clone https://kex-0td1.onrender.com/<owner>/<repo>.repo
+git push origin main
+git clone https://kex-0td1.onrender.com/<owner>/<repo>.wiki.repo   # the wiki
+```
+
+Clone addresses end in `.repo`; `.git` and no suffix work too. Public repositories can be cloned
+anonymously; pushing needs write access. Branch protection (Settings → Branches) blocks force pushes
+and deletion on matching branches. SSH isn't available yet.
+
+---
 
 ## Sign-in with Supabase
 
 KEX can use [Supabase Auth](https://supabase.com/docs/guides/auth) for website sign-in: email and
-password, sign-up with email confirmation, "forgot password" emails, and OAuth providers such as Google or
-GitHub. Repositories, permissions, personal access tokens, the `kex` CLI and Git access stay in KEX.
+password, sign-up with email confirmation, "forgot password" emails, and providers such as Google or
+GitHub. Repositories, permissions, tokens, the CLI and Git access stay in KEX.
 
-1. Create a project at supabase.com. In **Authentication → Sign In / Providers**, enable Email, plus any
-   providers you want (Google, GitHub …). Each provider needs its own client ID and secret, entered in Supabase.
-2. In **Authentication → URL Configuration**, set **Site URL** to your KEX address and add these
-   **Redirect URLs** (use your own origin):
-   `http://localhost:3000/api/auth/supabase/callback`, `http://localhost:3000/login/reset`,
-   `http://localhost:3000/login?confirmed=1`.
-3. Set the environment variables (from **Settings → API**). Use the **anon / publishable** key, never the
-   `service_role` key:
-
+1. In Supabase: **Authentication → Sign In / Providers** → enable Email (and any providers).
+2. **Authentication → URL Configuration**: set **Site URL** to your KEX address and add the
+   **Redirect URLs**:
+   ```
+   https://<your-kex>/login?confirmed=1
+   https://<your-kex>/login/reset
+   https://<your-kex>/api/auth/supabase/callback
+   ```
+3. Set the environment variables (Supabase → Project Settings → API Keys). Use the **publishable**
+   key, never a secret key, for sign-in:
    ```sh
    SUPABASE_URL=https://<project-ref>.supabase.co
-   SUPABASE_ANON_KEY=<anon key>
-   SUPABASE_PROVIDERS=google,github   # optional
+   SUPABASE_ANON_KEY=sb_publishable_...
+   SUPABASE_PROVIDERS=google,github   # optional: buttons to show
    ```
 
-How it works: the KEX server exchanges the credentials with Supabase and confirms the user by asking
-Supabase directly (`GET /auth/v1/user`). The browser never holds Supabase tokens. OAuth uses PKCE, so a
-sign-in code only works in the browser that started it. The first time someone signs in, they choose a
-KEX username. If a KEX account already uses that email, they must enter its KEX password once to link it,
-so registering someone else's email in Supabase can't take over their KEX account. After signing in,
-create a personal access token (Settings → Personal access tokens) and use it with `kex login` as usual.
+---
 
-## Using Git with KEX
+## Hosting
 
-Repositories are real bare Git repositories under `data/repos/`. Clone and push over
-HTTP(S) with your KEX username and password (or a personal access token as the password).
-Clone addresses end in `.repo`; `.git` and no suffix are accepted too, so older remotes keep working:
+| Option | Cost | Guide |
+|---|---|---|
+| **Render + Supabase** (from GitHub, automatic deploys, backups) | Free | [docs/HOSTING_RENDER.md](docs/HOSTING_RENDER.md) |
+| **Docker Compose** (KEX + PostgreSQL, behind nginx) | Your server | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| **systemd + nginx** (no Docker) | Your server | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 
-```sh
-git clone http://localhost:3000/<owner>/<repo>.repo
-git push origin main
-```
+### Free hosting in short
 
-Public repositories can be cloned anonymously; pushing always needs write access
-(owner, or a collaborator with write/maintain/admin). Archived repositories reject
-pushes. Branch protection rules (Settings → Branches) are enforced on pushes by a
-KEX-managed `pre-receive` hook, so `node` must be on the PATH of the server process.
-Wikis are separate repositories: `git clone http://localhost:3000/<owner>/<repo>.wiki.repo`.
-SSH access is not available yet.
+1. Push this repository to GitHub.
+2. In Supabase, collect: the **Session pooler** connection string (with your database password), the
+   **SSL certificate** (Project Settings → Database), and a **secret key** (Project Settings → API Keys).
+3. In Render: **New → Blueprint** → pick the repository (it reads [`render.yaml`](render.yaml)) →
+   paste `DATABASE_URL`, `KEX_DATABASE_CA` and `SUPABASE_SERVICE_KEY` → **Deploy Blueprint**.
+4. In Supabase, add the Render address to **Authentication → URL Configuration**.
 
-## CI runner (development)
+After that, every push to `main` on GitHub redeploys the site.
 
-`.claude/launch.json` starts the dev server with `KEX_RUNNER_TOKEN=dev-runner-token-not-for-production`.
-Process queued jobs on this machine with:
+### Docker
 
 ```sh
-node runner/kex-runner.js --url http://localhost:3000 --token dev-runner-token-not-for-production --name dev --unsafe-host-execution
+cp deploy/.env.example .env        # set POSTGRES_PASSWORD and KEX_PUBLIC_ORIGIN
+docker compose up -d --build
 ```
 
-Use `--docker` instead of `--unsafe-host-execution` wherever Docker is available. See [docs/CI.md](docs/CI.md).
+In production KEX refuses to start with unsafe settings: no PostgreSQL, a non-HTTPS public origin, short
+secrets, or Supabase half-configured.
 
-## Deployment
-
-Docker Compose, systemd and nginx setups, backups, upgrades and monitoring are described in
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). In production KEX refuses to start with unsafe
-settings (no PostgreSQL, non-HTTPS origin, short secrets).
+---
 
 ## Configuration
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` / `HOST` | `3000` / `127.0.0.1` | Listen address |
-| `DATABASE_URL` | *(unset → embedded PGlite)* | PostgreSQL connection string; **required in production** |
-| `KEX_DATA_DIR` | `./data` | Embedded DB, Git repositories (`repos/`), wikis, uploaded objects (`objects/`) |
-| `KEX_PUBLIC_ORIGIN` | *(request host)* | Public origin, e.g. `https://kex.example.com`, used for Origin checks |
-| `KEX_SECURE_COOKIES` | `true` in production | Mark cookies `Secure` (serve over HTTPS) |
-| `KEX_TRUST_PROXY` | `false` | Trust `X-Forwarded-For` behind a reverse proxy |
-| `NODE_ENV` | `development` | `production` enables HSTS and secure cookies |
-| `KEX_RUNNER_TOKEN` | *(unset → CI runners disabled)* | Shared secret runners use to register and claim jobs |
-| `KEX_WEBHOOK_ALLOW_PRIVATE` | `false` | Allow webhooks to private/loopback addresses (trusted single-tenant installs only) |
-| `KEX_METRICS_TOKEN` | *(unset → disabled)* | Bearer token for `GET /metrics` (Prometheus) |
-| `KEX_LOG_FORMAT` / `KEX_LOG_LEVEL` | `pretty` (dev), `json` (prod) / `info` | Log output |
-| `KEX_GIT_CONCURRENCY` | 2 × CPUs (min 4) | Maximum concurrent git processes |
-| `SUPABASE_URL` / `SUPABASE_ANON_KEY` | *(unset → off)* | Sign-in with Supabase Auth: project URL and anon/publishable key |
-| `SUPABASE_PROVIDERS` | *(none)* | OAuth providers enabled in Supabase to show as buttons, e.g. `google,github` |
-| `KEX_PASSWORD_LOGIN` | `true` | KEX's own username/password sign-in; `false` makes Supabase the only way in |
-| `KEX_BACKUP` | *(unset → off)* | `supabase`: back up repositories, wikis and uploads to Supabase Storage and restore them on start |
-| `SUPABASE_SERVICE_KEY` | *(unset)* | Supabase **secret** key, server-side only, used for backups |
-| `KEX_BACKUP_BUCKET` | `kex-backup` | Private Storage bucket for backups (created automatically) |
-| `KEX_DATABASE_CA` | *(unset)* | PostgreSQL CA certificate (PEM text or file path) to verify TLS, e.g. Supabase's |
+| `NODE_ENV` | `development` | `production` enables HSTS, secure cookies and startup checks |
+| `DATABASE_URL` | *(unset → embedded PGlite)* | PostgreSQL connection string, **required in production** |
+| `KEX_DATABASE_CA` | *(unset)* | PostgreSQL CA certificate (PEM text or file path) to verify TLS |
 | `KEX_DATABASE_POOL` | `10` | Maximum PostgreSQL connections |
+| `KEX_DATA_DIR` | `./data` | Embedded database, repositories, wikis and uploads |
+| `KEX_PUBLIC_ORIGIN` | *(request host; on Render `RENDER_EXTERNAL_URL`)* | Public origin, e.g. `https://kex.example.com` |
+| `KEX_SECURE_COOKIES` | `true` in production | Mark cookies `Secure` |
+| `KEX_TRUST_PROXY` | `false` | Trust `X-Forwarded-For` behind a reverse proxy |
+| `KEX_PASSWORD_LOGIN` | `true` | KEX username/password sign-in; `false` makes Supabase the only way in |
+| `SUPABASE_URL` / `SUPABASE_ANON_KEY` | *(unset → off)* | Supabase sign-in: project URL and publishable key |
+| `SUPABASE_PROVIDERS` | *(none)* | Provider buttons, e.g. `google,github` |
+| `KEX_BACKUP` | *(unset → off)* | `supabase`: back up repositories and uploads, restore on start |
+| `SUPABASE_SERVICE_KEY` | *(unset)* | Supabase **secret** key for backups, server only |
+| `KEX_BACKUP_BUCKET` | `kex-backup` | Private Storage bucket (created automatically) |
+| `KEX_RUNNER_TOKEN` | *(unset → CI off)* | Shared secret for CI runners (32+ characters in production) |
+| `KEX_METRICS_TOKEN` | *(unset → off)* | Bearer token for `GET /metrics` (Prometheus) |
+| `KEX_WEBHOOK_ALLOW_PRIVATE` | `false` | Allow webhooks to private addresses (trusted installs only) |
+| `KEX_LOG_FORMAT` / `KEX_LOG_LEVEL` | `pretty`/`json` / `info` | Log output |
+| `KEX_GIT_CONCURRENCY` | 2 × CPUs (min 4) | Maximum concurrent git processes |
 
-## Layout
+---
+
+## Project layout
 
 ```
-cli/      the kex command (login, connect, push)
-public/   browser app (index.html, css/, js/core, js/components, js/pages)
-server/   http/, auth/, db/ (+ migrations), routes/, lib/
-test/     integration tests (node:test)
-docs/     architecture and decisions
+cli/        kex command: login, connect, push, pull, branch
+public/     browser app: index.html, landing.html, css/, js/core, js/components, js/pages
+server/
+  http/       security headers, CSRF, request parsing, static files
+  auth/       passwords (scrypt), sessions, tokens, permissions
+  db/         pg / PGlite driver and migrations (001 … 006)
+  routes/     JSON API: repos, issues, wiki, releases, orgs, tokens, hooks, actions, auth, supabaseAuth …
+  services/   repos, issues, protection, webhooks, autoWiki, supabase, backup …
+  git/        git subprocesses, smart HTTP, pre-receive hook, languages
+  workers/    background job queue
+  lib/        live events, logging, metrics, errors, audit
+runner/     CI runner (kex-runner.js)
+deploy/     nginx, systemd and .env example
+docs/       architecture, API, CI, deployment, free hosting
+test/       integration tests (node:test)
+render.yaml Render blueprint for free hosting
 ```
 
-## Security model (summary)
+---
 
-- scrypt password hashing; session tokens stored as SHA-256 hashes; HttpOnly SameSite cookies
-- CSRF double-submit token + Origin / Fetch-Metadata checks on every state-changing request
-- Strict CSP (`script-src 'self'`), no inline scripts; UI builds DOM nodes, never HTML strings
-- Per-IP rate limits on login, registration, password change and search
-- One shared SQL visibility rule (`repoVisibleSql`) for every repository query; private
-  repositories return 404 to anyone without access
-- Security log of account events, visible to the account owner
+## Security
 
-## Interface
+- **Passwords and secrets:** scrypt password hashes. Sessions and tokens are stored only as SHA-256
+  hashes, in HttpOnly, SameSite cookies.
+- **Requests:** CSRF double-submit token plus Origin and Fetch-Metadata checks on every
+  state-changing request.
+- **Browser:** strict CSP (`script-src 'self'`) with no inline scripts. The UI builds DOM nodes and
+  never HTML strings; Markdown is sanitised by an allow-list.
+- **Abuse:** per-address rate limits on sign-in, sign-up, password reset and search.
+- **Private repositories:** one shared SQL visibility rule. They answer 404 to anyone without access,
+  over the API and over Git.
+- **Accounts:** a security log of account events, visible to the owner.
+- **Supabase:** the publishable key is used for sign-in and the secret key only on the server. OAuth
+  uses PKCE, and linking an existing account requires its KEX password.
 
-The interface uses zinc neutrals with one violet accent, the Geist typeface, and "shell"
-cards (a tinted frame holding a white surface), in light and dark themes. The dashboard
-is a grid of live cards that you can drag by the handle (or by pressing and holding) and
-resize from the corner. Keyboard users pick a card up with Space and move it with the
-arrow keys. Each browser remembers its own layout.
+Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
-Repository pages update live. While a push arrives (from `kex push`, `git push` or the web editor) a
-small status card says so and a thin bar runs along the top; when it lands, the file list re-renders and new
-or changed rows glow briefly. Issue lists, Actions runs and tab counters update the same
-way. Errors stay on screen until dismissed: a push rejected by branch protection shows the server's reason,
-and a failed CI run links to its log. A page with an unsent comment is never re-rendered under you; it shows
-"New activity · Show" instead. This uses one Server-Sent Events stream per open repository
-(`GET /api/repos/:owner/:repo/events`), which carries only numbers and refs and re-checks access every minute.
+---
 
-CI runs are shown as a script being executed: a marker follows the running step, then
-the page shows the output, a chart of time per step and a one-line summary. New access
-tokens are hidden until clicked, so they don't leak on a shared screen.
+## Testing
+
+```sh
+npm test
+```
+
+76 integration tests cover:
+- the API and Git over HTTP;
+- the permission and security matrix, including CSRF, private repositories, headers and input limits;
+- issues, wikis, releases, organisations, webhooks and CI;
+- Supabase sign-in, against a stand-in Supabase server;
+- backup and restore, against a stand-in Supabase Storage.
+
+---
 
 ## License
 
-AGPL-3.0-or-later
+AGPL-3.0-or-later.
 
-### Third-party credits
-
-- **Geist** and **Geist Mono** fonts (`public/fonts/`), © Vercel, SIL Open Font License 1.1
-  (`public/fonts/OFL-Geist.txt`).
-- The widget grid, code-run, spoiler, tear-button and file-upload interactions are
-  vanilla-JS adaptations of [kokonutui](https://github.com/kokonut-labs/kokonutui)
-  components (MIT License, © kokonut-labs).
+**Third-party credits**
+- **Geist** and **Geist Mono** fonts (`public/fonts/`), © Vercel, SIL Open Font License 1.1.
+- The widget grid, code-run, spoiler, tear-button and file-upload interactions are vanilla-JS
+  adaptations of [kokonutui](https://github.com/kokonut-labs/kokonutui) components (MIT, © kokonut-labs).
