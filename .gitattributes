@@ -1,0 +1,5 @@
+# Store text files with LF line endings (the server runs on Linux).
+* text=auto eol=lf
+*.woff2 binary
+*.png binary
+*.ico binary

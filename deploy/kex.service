@@ -1,0 +1,36 @@
+# systemd unit for a bare-metal install in /opt/kex with data in /var/lib/kex.
+# Environment goes in /etc/kex/kex.env (DATABASE_URL, KEX_PUBLIC_ORIGIN, ...).
+[Unit]
+Description=KEX code hosting
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kex
+Group=kex
+WorkingDirectory=/opt/kex
+EnvironmentFile=/etc/kex/kex.env
+Environment=NODE_ENV=production KEX_DATA_DIR=/var/lib/kex KEX_LOG_FORMAT=json
+ExecStart=/usr/bin/node server/index.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/kex
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

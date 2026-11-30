@@ -1,0 +1,28 @@
+{
+  "name": "kex",
+  "version": "0.1.0",
+  "description": "KEX — a self-hostable, open-source code hosting platform",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "kex": "cli/kex.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch-path=server server/index.js",
+    "migrate": "node server/db/migrate-cli.js",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
+    "loadtest": "node scripts/loadtest.js",
+    "runner": "node runner/kex-runner.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.17",
+    "marked": "17.0.6",
+    "pg": "8.23.1",
+    "yaml": "2.9.1"
+  }
+}

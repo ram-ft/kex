@@ -1,0 +1,80 @@
+import { h } from '../core/dom.js';
+
+// KEX icon set: simple stroked shapes on a 24×24 grid, drawn for this project.
+// Each entry is a list of [tag, attrs].
+const P = (d) => ['path', { d }];
+const C = (cx, cy, r, extra = {}) => ['circle', { cx, cy, r, ...extra }];
+
+const ICONS = {
+  menu: [P('M4 6h16M4 12h16M4 18h16')],
+  search: [C(11, 11, 7), P('M20 20l-4-4')],
+  plus: [P('M12 5v14M5 12h14')],
+  bell: [P('M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z'), P('M10 21h4')],
+  repo: [P('M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z'), P('M5 19.5A1.5 1.5 0 0 0 6.5 21H19'), P('M9 7h6')],
+  book: [P('M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2z'), P('M22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z')],
+  issue: [C(12, 12, 9), C(12, 12, 1.5, { class: 'icon-fill' })],
+  pull: [C(6, 6, 2), C(6, 18, 2), C(18, 18, 2), P('M6 8v8'), P('M18 16V9a3 3 0 0 0-3-3h-4'), P('M13 4l-2 2 2 2')],
+  chevronDown: [P('M6 9l6 6 6-6')],
+  chevronLeft: [P('M15 6l-6 6 6 6')],
+  chevronRight: [P('M9 6l6 6-6 6')],
+  x: [P('M6 6l12 12M18 6L6 18')],
+  check: [P('M5 12l5 5 9-10')],
+  checkCircle: [C(12, 12, 9), P('M8 12l3 3 5-6')],
+  people: [C(9, 8, 3.5), P('M2.5 20a6.5 6.5 0 0 1 13 0'), P('M16 4.5a3.5 3.5 0 0 1 0 7'), P('M18 14.5a6 6 0 0 1 3.5 5.5')],
+  person: [C(12, 8, 4), P('M4 21a8 8 0 0 1 16 0')],
+  location: [P('M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z'), C(12, 10, 2.5)],
+  link: [P('M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1'), P('M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1')],
+  building: [P('M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16'), P('M16 9h2a2 2 0 0 1 2 2v10'), P('M3 21h18'), P('M8 7h4M8 11h4M8 15h4')],
+  star: [P('M12 3l2.8 5.8 6.2.8-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.8z')],
+  clock: [C(12, 12, 9), P('M12 7v5l3 2')],
+  sliders: [P('M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0'), C(16, 6, 2), C(10, 12, 2), C(18, 18, 2)],
+  signOut: [P('M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3'), P('M10 16l-4-4 4-4'), P('M6 12h10')],
+  sun: [C(12, 12, 4), P('M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4')],
+  moon: [P('M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z')],
+  monitor: [['rect', { x: 3, y: 4, width: 18, height: 12, rx: 2 }], P('M8 20h8M12 16v4')],
+  eye: [P('M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z'), C(12, 12, 3)],
+  eyeOff: [P('M3 3l18 18'), P('M10.6 6.1A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.6'), P('M6.6 6.6C3.8 8.4 2 12 2 12s3.5 6 10 6a9.7 9.7 0 0 0 4.4-1'), P('M9.9 9.9a3 3 0 0 0 4.2 4.2')],
+  lock: [['rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }], P('M8 11V8a4 4 0 0 1 8 0v3')],
+  mail: [['rect', { x: 3, y: 5, width: 18, height: 14, rx: 2 }], P('M3 7l9 6 9-6')],
+  shield: [P('M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z')],
+  key: [C(8, 15, 4), P('M11 12l9-9'), P('M17 6l3 3')],
+  laptop: [['rect', { x: 4, y: 5, width: 16, height: 11, rx: 1.5 }], P('M2 19h20')],
+  home: [P('M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z')],
+  inbox: [P('M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z'), P('M3 13h5l1 2h6l1-2h5')],
+  history: [P('M3 12a9 9 0 1 0 3-6.7L3 8'), P('M3 3v5h5'), P('M12 7v5l3 2')],
+  alert: [P('M12 3l10 18H2z'), P('M12 10v4'), P('M12 17.5v.01')],
+  code: [P('M8 7l-5 5 5 5M16 7l5 5-5 5')],
+  palette: [P('M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.9 1.5-1.6 0-1.4-1-1.7-1-2.9 0-1 .8-1.5 1.8-1.5H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z'), C(7.5, 11, 1), C(10, 7, 1), C(15, 7.5, 1)],
+  edit: [P('M4 20h4L19 9l-4-4L4 16z'), P('M13 7l4 4')],
+  spinner: [P('M12 3a9 9 0 1 0 9 9')],
+  copy: [['rect', { x: 8, y: 8, width: 12, height: 12, rx: 2 }], P('M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2')],
+  download: [P('M12 4v11'), P('M7 10l5 5 5-5'), P('M5 20h14')],
+  upload: [P('M12 20V9'), P('M7 14l5-5 5 5'), P('M5 4h14')],
+  file: [P('M6 3h8l5 5v13H6z'), P('M14 3v5h5')],
+  folder: [P('M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z')],
+  branch: [C(6, 5, 2), C(6, 19, 2), C(18, 7, 2), P('M6 7v10'), P('M18 9c0 5-12 3-12 8')],
+  tag: [P('M3 12V4h8l10 10-8 8z'), C(7.5, 8, 1.5)],
+  trash: [P('M4 7h16'), P('M10 11v6M14 11v6'), P('M6 7l1 13h10l1-13'), P('M9 7V4h6v3')],
+  commit: [C(12, 12, 3.5), P('M2 12h6.5M15.5 12H22')],
+  submodule: [P('M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z'), P('M10 13h6M13 10l3 3-3 3')],
+  dot: [C(12, 12, 4, { class: 'icon-fill' })],
+  grip: [C(9, 6, 1.2, { class: 'icon-fill' }), C(15, 6, 1.2, { class: 'icon-fill' }), C(9, 12, 1.2, { class: 'icon-fill' }), C(15, 12, 1.2, { class: 'icon-fill' }), C(9, 18, 1.2, { class: 'icon-fill' }), C(15, 18, 1.2, { class: 'icon-fill' })],
+  rotate: [P('M3 12a9 9 0 1 0 2.6-6.4L3 8'), P('M3 3v5h5')],
+  chart: [P('M4 20V10M10 20V4M16 20v-7M21 20H3')],
+  play: [P('M7 4.5v15l12-7.5z')],
+  save: [P('M5 4h11l3 3v13H5z'), P('M8 4v5h7V4'), P('M8 20v-6h8v6')],
+};
+
+export function icon(name, { size = 16, label, className = '' } = {}) {
+  const shapes = ICONS[name] || ICONS.dot;
+  return h('svg', {
+    class: `icon ${className}`.trim(),
+    viewBox: '0 0 24 24',
+    width: size,
+    height: size,
+    'aria-hidden': label ? undefined : 'true',
+    role: label ? 'img' : undefined,
+    'aria-label': label,
+    focusable: 'false',
+  }, shapes.map(([tag, attrs]) => h(tag, attrs)));
+}

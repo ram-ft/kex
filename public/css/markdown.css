@@ -1,0 +1,44 @@
+/* Rendered Markdown (README, file preview). */
+.markdown-body { font-size: 15px; line-height: 1.7; overflow-wrap: break-word; }
+.markdown-body > *:first-child { margin-top: 0 !important; }
+.markdown-body > *:last-child { margin-bottom: 0 !important; }
+.markdown-body p, .markdown-body blockquote, .markdown-body ul, .markdown-body ol, .markdown-body dl,
+.markdown-body table, .markdown-body pre, .markdown-body details { margin-top: 0; margin-bottom: 16px; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4, .markdown-body h5, .markdown-body h6 {
+  position: relative;
+  margin-top: 24px;
+  margin-bottom: 16px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -.015em;
+  line-height: 1.25;
+}
+.markdown-body h1 { font-size: 1.8em; letter-spacing: -.025em; }
+.markdown-body h2 { font-size: 1.35em; }
+.markdown-body h3 { font-size: 1.25em; }
+.markdown-body h4 { font-size: 1em; }
+.markdown-body h5 { font-size: .875em; }
+.markdown-body h6 { font-size: .85em; color: var(--fg-muted); }
+.markdown-body .anchor { position: absolute; left: -20px; padding-right: 4px; color: var(--fg-muted); opacity: 0; font-weight: 400; }
+.markdown-body h1:hover .anchor, .markdown-body h2:hover .anchor, .markdown-body h3:hover .anchor,
+.markdown-body h4:hover .anchor, .markdown-body h5:hover .anchor, .markdown-body h6:hover .anchor { opacity: 1; text-decoration: none; }
+.markdown-body ul, .markdown-body ol { padding-left: 2em; }
+.markdown-body ul { list-style: disc; }
+.markdown-body ol { list-style: decimal; }
+.markdown-body ul ul { list-style: circle; }
+.markdown-body li + li { margin-top: .25em; }
+.markdown-body li > p { margin-top: 16px; }
+.markdown-body li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.4em; }
+.markdown-body input[type="checkbox"] { margin: 0 .3em .2em 0; vertical-align: middle; }
+.markdown-body blockquote { padding: 0 1em; color: var(--fg-muted); border-left: 2px solid var(--accent-muted); }
+.markdown-body hr { height: 1px; margin: 28px 0; padding: 0; background: var(--border); border: 0; }
+.markdown-body code { padding: .2em .4em; margin: 0; font-size: 85%; white-space: break-spaces; background: var(--counter-bg); border-radius: var(--radius-sm); }
+.markdown-body pre { padding: 14px 16px; overflow: auto; font-size: 85%; line-height: 1.65; background: var(--bg-inset); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 1px var(--ring); }
+.markdown-body pre code { padding: 0; font-size: 100%; white-space: pre; background: transparent; }
+.markdown-body table { display: block; width: max-content; max-width: 100%; overflow: auto; border-collapse: collapse; border-spacing: 0; }
+.markdown-body th { font-weight: var(--weight-semibold); }
+.markdown-body th, .markdown-body td { padding: 6px 13px; border: 0; border-bottom: 1px solid var(--border); text-align: left; }
+.markdown-body tr { background: transparent; }
+.markdown-body th { color: var(--fg-muted); font-size: .9em; font-weight: var(--weight-medium); }
+.markdown-body img { max-width: 100%; box-sizing: content-box; }
+.markdown-body kbd { display: inline-block; padding: 3px 5px; font-size: 11px; line-height: 10px; border: 0; border-radius: var(--radius-sm); background: var(--surface); box-shadow: 0 0 0 1px var(--ring), 0 1px 0 var(--border); }
+.markdown-body details summary { cursor: pointer; }

@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>KEX: the code platform you run yourself</title>
+<meta name="description" content="KEX is an open-source code platform you run on your own server: Git hosting, pull requests, CI, packages and wikis in one program.">
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Geist"; src: url("/fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("/fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+/* The app's own palette: zinc neutrals, one violet accent. No borders anywhere. */
+:root {
+  --page: #f4f4f5; --surface: #ffffff; --raise: #fafafa; --tint: rgba(24,24,27,.05); --tint-2: rgba(24,24,27,.08);
+  --ink: #18181b; --text: #3f3f46; --muted: #71717a; --faint: #a1a1aa;
+  --accent: #7c3aed; --accent-2: #a78bfa; --accent-soft: rgba(124,58,237,.1);
+  --ok: #059669; --ok-soft: rgba(16,185,129,.14); --bad: #dc2626; --bad-soft: rgba(220,38,38,.1); --warn: #d97706;
+  --solid: #18181b; --on-solid: #fafafa; --on-solid-muted: #a1a1aa; --pop: #a78bfa;
+  --shadow: 0 1px 2px rgb(0 0 0 / .04), 0 24px 56px -24px rgb(24 24 27 / .28);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / .05), 0 8px 20px -12px rgb(24 24 27 / .22);
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --side: clamp(16px, 3.2vw, 56px);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #09090b; --surface: #18181b; --raise: #1f1f23; --tint: rgba(255,255,255,.05); --tint-2: rgba(255,255,255,.09);
+    --ink: #fafafa; --text: #d4d4d8; --muted: #a1a1aa; --faint: #71717a;
+    --accent: #a78bfa; --accent-2: #c4b5fd; --accent-soft: rgba(167,139,250,.14);
+    --ok: #34d399; --ok-soft: rgba(52,211,153,.14); --bad: #f87171; --bad-soft: rgba(248,113,113,.12); --warn: #fbbf24;
+    --solid: #fafafa; --on-solid: #18181b; --on-solid-muted: #52525b; --pop: #6d28d9;
+    --shadow: 0 0 0 1px rgb(255 255 255 / .04), 0 28px 64px -28px rgb(0 0 0 / .9);
+    --shadow-sm: 0 0 0 1px rgb(255 255 255 / .04), 0 10px 24px -14px rgb(0 0 0 / .8);
+    color-scheme: dark;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--sans); font-size: 18px; line-height: 1.6; color: var(--text); background: var(--page); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+h1, h2, h3, h4, p, ul, ol, dl, dd, pre, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+code, pre, .mono { font-family: var(--mono); font-variant-ligatures: none; }
+::selection { background: var(--accent); color: #fff; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+.page { max-width: 1520px; margin: 0 auto; padding: 0 var(--side); }
+.sec { padding-top: clamp(72px, 8vw, 128px); }
+
+/* type */
+.h1 { font-size: clamp(48px, 7.4vw, 112px); font-weight: 700; line-height: .95; letter-spacing: -.055em; color: var(--ink); }
+.h2 { font-size: clamp(36px, 4.6vw, 68px); font-weight: 700; line-height: 1.02; letter-spacing: -.045em; color: var(--ink); max-width: 17ch; }
+.h3 { font-size: clamp(22px, 1.8vw, 28px); font-weight: 650; line-height: 1.2; letter-spacing: -.025em; color: var(--ink); }
+.lead { font-size: clamp(19px, 1.5vw, 23px); line-height: 1.5; color: var(--muted); max-width: 54ch; }
+.p { font-size: 17px; color: var(--muted); }
+.head { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: end; gap: 20px clamp(32px, 6vw, 120px); margin-bottom: clamp(32px, 4vw, 56px); }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 22px; font-size: 16px; font-weight: 600; color: var(--on-solid); background: var(--solid); border-radius: 12px; text-decoration: none; transition: transform 160ms var(--ease), background-color 160ms; }
+.btn:hover { background: var(--accent); color: #fff; }
+.btn:active { transform: translateY(1px); }
+.btn-sm { height: 40px; padding: 0 18px; font-size: 15px; border-radius: 10px; }
+
+/* ═════════ HERO: name, link and headline over a full product window ═════════ */
+.hero { padding-top: clamp(16px, 2vw, 28px); }
+.hero-top { display: flex; align-items: center; justify-content: space-between; }
+.name { font-size: 24px; font-weight: 800; letter-spacing: -.05em; color: var(--ink); }
+.hero-copy { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: end; gap: 24px clamp(32px, 6vw, 120px); padding: clamp(36px, 5vw, 72px) 0 clamp(32px, 4vw, 56px); }
+.hero-side { display: grid; gap: 22px; justify-items: start; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; font-size: 14.5px; font-weight: 500; color: var(--text); background: var(--surface); border-radius: 999px; box-shadow: var(--shadow-sm); }
+.chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+
+/* the app window */
+.app { display: grid; grid-template-columns: 220px minmax(0, 1fr); background: var(--surface); border-radius: 20px 20px 0 0; box-shadow: var(--shadow); overflow: hidden; height: clamp(520px, 62vh, 720px); font-size: 14px; }
+.app-side { display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; background: var(--raise); }
+.app-side .grp { margin: 14px 8px 6px; font-size: 11.5px; font-weight: 500; color: var(--faint); }
+.nav { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; color: var(--muted); border-radius: 9px; }
+.nav svg, .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.nav.on { color: var(--ink); font-weight: 500; background: var(--surface); box-shadow: var(--shadow-sm); }
+.nav.on svg { color: var(--accent); }
+.nav .n { margin-left: auto; min-width: 18px; padding: 0 6px; font-size: 11px; text-align: center; color: var(--muted); background: var(--tint); border-radius: 999px; }
+.av { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; font-size: 11px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #7c3aed, #0ea5e9); border-radius: 50%; }
+.av.o { background: linear-gradient(135deg, #f97316, #e11d48); } .av.g { background: linear-gradient(135deg, #10b981, #0284c7); } .av.sq { border-radius: 6px; }
+.app-main { display: flex; flex-direction: column; min-width: 0; }
+.app-head { display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 20px; }
+.crumbs { color: var(--muted); white-space: nowrap; } .crumbs b { color: var(--ink); font-weight: 600; }
+.search { display: flex; align-items: center; gap: 8px; flex: 0 1 300px; height: 34px; margin: 0 auto; padding: 0 12px; color: var(--faint); background: var(--tint); border-radius: 999px; }
+.app-head .av { width: 28px; height: 28px; }
+.tabs { display: flex; gap: 2px; margin: 0 20px; padding: 3px; width: max-content; max-width: calc(100% - 40px); background: var(--tint); border-radius: 999px; overflow: hidden; }
+.tab { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 13px; color: var(--muted); border-radius: 999px; white-space: nowrap; }
+.tab.on { color: var(--ink); font-weight: 500; background: var(--surface); box-shadow: var(--shadow-sm); }
+.tab .n { font-size: 11px; padding: 0 6px; background: var(--tint); border-radius: 999px; }
+.app-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 20px; padding: 20px; min-height: 0; flex: 1; }
+.repo-title { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 22px; font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
+.badge { height: 20px; padding: 0 7px; font-family: var(--mono); font-size: 11px; font-weight: 500; line-height: 20px; color: var(--muted); background: var(--tint); border-radius: 5px; letter-spacing: 0; }
+.shell { padding: 4px; background: var(--tint); border-radius: 18px; }
+.shell-head { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; font-size: 13px; color: var(--muted); }
+.shell-head b { color: var(--ink); font-weight: 500; }
+.shell-head .r { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.ok-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.surf { background: var(--surface); border-radius: 14px; box-shadow: var(--shadow-sm); overflow: hidden; }
+.files li { display: grid; grid-template-columns: 20px 130px minmax(0, 1fr) auto; align-items: center; gap: 12px; height: 40px; padding: 0 16px; }
+.files li:nth-child(even) { background: var(--raise); }
+.files .ico { color: var(--faint); }
+.files .m { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files .t { font-size: 12.5px; color: var(--faint); white-space: nowrap; }
+.readme { margin-top: 14px; padding: 18px 20px; }
+.readme h4 { font-size: 20px; letter-spacing: -.02em; color: var(--ink); }
+.readme p { margin-top: 6px; color: var(--muted); }
+.about h4 { font-size: 12px; font-weight: 500; color: var(--faint); margin: 0 0 8px; }
+.about p { color: var(--text); }
+.about ul { display: grid; gap: 8px; margin-top: 12px; color: var(--muted); }
+.about li { display: flex; align-items: center; gap: 8px; }
+.about li b { color: var(--ink); }
+.lang { display: flex; height: 8px; margin: 22px 0 8px; border-radius: 99px; overflow: hidden; gap: 2px; }
+.lang i:first-child { width: 72%; background: #eab308; } .lang i:last-child { flex: 1; background: var(--accent); }
+.about .rel { margin-top: 22px; }
+.about .rel b { display: block; color: var(--ink); }
+.pill { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; font-size: 11.5px; font-weight: 500; color: var(--ok); background: var(--ok-soft); border-radius: 999px; }
+
+/* ═════════ NUMBERS BAND ═════════ */
+.band { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 6px; background: var(--tint); border-radius: 0 0 24px 24px; }
+.band > div { padding: clamp(22px, 2.6vw, 36px); background: var(--surface); border-radius: 18px; }
+.band > div:first-child { border-radius: 18px 18px 18px 22px; }
+.band dt { font-size: clamp(40px, 4.6vw, 68px); font-weight: 700; letter-spacing: -.05em; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.band dd { margin-top: 10px; font-size: 16px; color: var(--muted); }
+
+/* ═════════ BENTO: real screens ═════════ */
+.bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(12px, 1.2vw, 18px); }
+.tile { display: flex; flex-direction: column; gap: 18px; padding: clamp(24px, 2.4vw, 36px); background: var(--surface); border-radius: 26px; box-shadow: var(--shadow-sm); min-width: 0; overflow: hidden; }
+.tile-copy { display: grid; gap: 10px; max-width: 46ch; }
+.tile .shot { margin-top: auto; }
+.c7 { grid-column: span 7; } .c5 { grid-column: span 5; } .c4 { grid-column: span 4; } .c6 { grid-column: span 6; } .c8 { grid-column: span 8; }
+.dark { background: var(--solid); color: var(--on-solid); }
+.dark .h3 { color: var(--on-solid); } .dark .p { color: var(--on-solid-muted); }
+
+/* pull request */
+.pr-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 15px; color: var(--muted); }
+.merged { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; font-size: 14px; font-weight: 600; color: #fff; background: var(--accent); border-radius: 999px; }
+.tag { padding: 1px 8px; font-family: var(--mono); font-size: 13px; color: var(--accent); background: var(--accent-soft); border-radius: 6px; }
+.thread { margin-top: 14px; padding: 4px; background: var(--tint); border-radius: 18px; }
+.thread-h { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 14px; color: var(--muted); }
+.thread-h b { color: var(--ink); font-weight: 600; }
+.thread-b { padding: 14px 16px; font-size: 16px; color: var(--ink); background: var(--surface); border-radius: 14px; }
+.diff { margin-top: 10px; font-family: var(--mono); font-size: 14px; line-height: 2; border-radius: 14px; overflow: hidden; }
+.diff div { display: grid; grid-template-columns: 40px 16px minmax(0, 1fr); padding-right: 12px; white-space: pre; }
+.diff span:first-child { text-align: right; padding-right: 10px; color: var(--faint); }
+.diff .add { background: var(--ok-soft); } .diff .del { background: var(--bad-soft); }
+.checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.check { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; font-size: 14.5px; color: var(--text); background: var(--tint); border-radius: 999px; }
+
+/* CI */
+.ci { padding: 4px; background: rgba(255,255,255,.07); border-radius: 18px; }
+@media (prefers-color-scheme: dark) { .ci { background: rgba(0,0,0,.06); } }
+.ci-h { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; font-size: 13px; color: var(--on-solid-muted); }
+.ci-h .r { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; color: var(--on-solid); }
+.ci-b { background: var(--page); color: var(--text); border-radius: 14px; overflow: hidden; }
+.ci-line { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 40px; padding-right: 16px; font-size: 15px; }
+.ci-line .n { text-align: right; font-family: var(--mono); font-size: 12px; color: var(--faint); }
+.ci-line b { color: var(--ink); font-weight: 600; } .ci-line code { font-size: 13px; color: var(--muted); margin-left: 8px; }
+.ci-line .t { font-family: var(--mono); font-size: 13px; color: var(--faint); }
+.ci-line.run { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.ci-line.run .t { color: var(--accent); }
+.ci-out { padding: 12px 16px; font-family: var(--mono); font-size: 13.5px; line-height: 1.8; color: var(--muted); background: var(--tint); }
+.ci-out b { color: var(--ink); font-weight: 500; }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--pop); animation: pulse 1.1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+
+/* dashboard */
+.dash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.w { padding: 16px; background: var(--raise); border-radius: 16px; }
+.w h4 { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 10px; }
+.w .big { font-size: 36px; font-weight: 700; letter-spacing: -.04em; line-height: 1; color: var(--ink); }
+.w .cap { margin-top: 6px; font-size: 13.5px; color: var(--muted); }
+.bars { display: flex; align-items: flex-end; gap: 5px; height: 64px; margin-top: 12px; }
+.bars i { flex: 1; background: var(--tint-2); border-radius: 4px 4px 2px 2px; }
+.bars i:last-child { background: var(--accent); }
+.b1 { height: 30%; } .b2 { height: 55%; } .b3 { height: 40%; } .b4 { height: 80%; } .b5 { height: 25%; } .b6 { height: 62%; } .b7 { height: 100%; }
+.w2 { grid-column: span 2; }
+.feed li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: baseline; gap: 12px; padding: 5px 0; font-size: 15px; color: var(--muted); }
+.feed li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tint-2); transform: translateY(-1px); }
+.feed li:first-child::before { background: var(--accent); }
+.feed b { color: var(--ink); font-weight: 600; } .feed time { font-size: 13px; color: var(--faint); }
+
+/* issues */
+.issues li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; padding: 14px 4px; }
+.issues li + li { box-shadow: 0 -1px 0 var(--tint); }
+.issues .ico { color: var(--ok); margin-top: 4px; }
+.issues .closed .ico { color: var(--accent); }
+.issues b { color: var(--ink); font-weight: 600; font-size: 16.5px; }
+.issues .lbl { display: inline-block; margin-left: 6px; padding: 0 8px; font-size: 12.5px; font-weight: 600; line-height: 20px; border-radius: 999px; vertical-align: 2px; }
+.lbl.bug { color: #b91c1c; background: #fee2e2; } .lbl.feat { color: #1d4ed8; background: #dbeafe; } .lbl.docs { color: #047857; background: #d1fae5; }
+@media (prefers-color-scheme: dark) { .lbl.bug { color: #fca5a5; background: rgba(248,113,113,.15); } .lbl.feat { color: #93c5fd; background: rgba(96,165,250,.15); } .lbl.docs { color: #6ee7b7; background: rgba(52,211,153,.15); } }
+.issues small { display: block; margin-top: 2px; font-size: 14px; color: var(--muted); }
+
+/* roles */
+.roles { display: grid; gap: 6px; }
+.role { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 14px; padding: 12px 14px; background: var(--raise); border-radius: 14px; }
+.role b { font-size: 16px; color: var(--ink); }
+.role span { font-size: 14.5px; color: var(--muted); }
+.meter { display: flex; gap: 3px; margin-top: 6px; }
+.meter i { height: 4px; flex: 1; border-radius: 4px; background: var(--tint-2); }
+.meter i.on { background: var(--accent); }
+
+/* release + tokens */
+.rel-card { padding: 18px; background: var(--raise); border-radius: 16px; }
+.rel-card h4 { display: flex; align-items: center; gap: 10px; font-size: 22px; letter-spacing: -.03em; color: var(--ink); }
+.rel-card p { margin-top: 6px; color: var(--muted); font-size: 15.5px; }
+.asset { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; font-size: 14.5px; background: var(--surface); border-radius: 10px; }
+.asset .ico { color: var(--faint); } .asset span:last-child { margin-left: auto; color: var(--faint); font-size: 13px; }
+.token { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--raise); border-radius: 14px; }
+.token + .token { margin-top: 6px; }
+.token b { color: var(--ink); } .token code { font-size: 13px; color: var(--muted); }
+.token small { display: block; font-size: 13.5px; color: var(--muted); }
+.token .ico { color: var(--faint); }
+
+/* ═════════ MAP ═════════ */
+.map-sec { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); align-items: center; gap: clamp(28px, 4vw, 72px); padding: clamp(32px, 4vw, 64px); background: var(--solid); color: var(--on-solid); border-radius: 32px; overflow: hidden; }
+.map-sec .h2 { color: var(--on-solid); }
+.map-sec .lead { margin-top: 20px; color: var(--on-solid-muted); }
+.places { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+.place { height: 40px; padding: 0 16px; font-size: 15.5px; font-weight: 500; color: var(--on-solid-muted); background: rgba(255,255,255,.08); border: 0; border-radius: 999px; transition: background-color 160ms, color 160ms; }
+@media (prefers-color-scheme: dark) { .place { background: rgba(0,0,0,.07); } }
+.place:hover { color: var(--on-solid); }
+.place[aria-pressed="true"] { color: #fff; background: var(--pop); }
+@media (prefers-color-scheme: light) { .place[aria-pressed="true"] { color: #18181b; } }
+.here { margin-top: 22px; font-size: 18px; color: var(--on-solid); }
+.here span { color: var(--on-solid-muted); }
+.map-sec svg { display: block; width: 100%; height: auto; overflow: visible; }
+.land { fill: rgba(255,255,255,.2); }
+@media (prefers-color-scheme: dark) { .land { fill: rgba(0,0,0,.2); } }
+.route { fill: none; stroke: var(--pop); stroke-width: 1.5; stroke-dasharray: 3 5; opacity: .9; }
+.pin { transition: transform 800ms var(--ease); }
+.pin-core { fill: var(--pop); }
+.pin-ring { fill: var(--pop); transform-box: fill-box; transform-origin: center; animation: ring 2.4s var(--ease) infinite; }
+@keyframes ring { from { transform: scale(.6); opacity: .55; } to { transform: scale(3.2); opacity: 0; } }
+.dev { fill: var(--on-solid); }
+.map-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 14px; font-size: 14px; color: var(--on-solid-muted); }
+.map-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; vertical-align: 0; }
+.map-legend .k1 { background: var(--pop); } .map-legend .k2 { background: var(--on-solid); }
+
+/* ═════════ SYSTEM MAP ═════════ */
+.sys { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; gap: clamp(18px, 2.4vw, 40px); }
+.sys ul { display: grid; gap: 12px; }
+.node { display: flex; align-items: center; gap: 16px; padding: 20px 22px; background: var(--surface); border-radius: 20px; box-shadow: var(--shadow-sm); }
+.node .ic { display: grid; place-items: center; flex: none; width: 48px; height: 48px; color: var(--accent); background: var(--accent-soft); border-radius: 14px; }
+.node .ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.node b { display: block; font-size: 18px; color: var(--ink); }
+.node span { font-size: 15px; color: var(--muted); }
+.core { position: relative; padding: clamp(28px, 3vw, 44px); color: var(--on-solid); background: var(--solid); border-radius: 26px; box-shadow: var(--shadow); }
+.core::before, .core::after { content: ""; position: absolute; top: 50%; width: clamp(18px, 2.4vw, 40px); height: 2px; background: repeating-linear-gradient(90deg, var(--accent) 0 5px, transparent 5px 10px); }
+.core::before { right: 100%; } .core::after { left: 100%; }
+.core .nm { font-size: clamp(44px, 4.6vw, 72px); font-weight: 800; letter-spacing: -.06em; line-height: 1; }
+.core p { margin-top: 12px; color: var(--on-solid-muted); font-size: 17px; }
+.core ul { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.core li { padding: 6px 12px; font-size: 14px; color: var(--on-solid); background: rgba(255,255,255,.1); border-radius: 999px; }
+@media (prefers-color-scheme: dark) { .core li { background: rgba(0,0,0,.08); } }
+
+/* ═════════ ARCHITECTURE MAPS ═════════ */
+.am-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.am-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; width: max-content; max-width: 100%; margin-bottom: 14px; background: var(--tint); border-radius: 16px; }
+.am-tabs button { height: 44px; padding: 0 20px; font-size: 16px; font-weight: 500; color: var(--muted); background: none; border: 0; border-radius: 12px; transition: background-color 160ms, color 160ms; }
+.am-tabs button:hover { color: var(--ink); }
+.am-tabs button[aria-selected="true"] { color: var(--ink); background: var(--surface); box-shadow: var(--shadow-sm); }
+.am-stage { padding: clamp(20px, 2.6vw, 40px); background: var(--surface); border-radius: 28px; box-shadow: var(--shadow-sm); }
+.am-panel[hidden] { display: none; }
+.am-panel svg { display: block; width: 100%; height: auto; overflow: visible; }
+.am-panel figcaption { margin-top: 18px; font-size: 17px; color: var(--muted); max-width: 80ch; }
+.am-zone { fill: var(--tint); }
+.am-zl { font-family: var(--sans); font-size: 15px; font-weight: 600; fill: var(--muted); }
+.am-node { fill: var(--raise); }
+.am-node-hot { fill: var(--accent-soft); }
+.am-node-ok { fill: var(--ok-soft); }
+.am-core { fill: var(--solid); }
+.am-chip { fill: rgba(255, 255, 255, .1); }
+@media (prefers-color-scheme: dark) { .am-chip { fill: rgba(0, 0, 0, .08); } }
+.am-t { font-family: var(--sans); font-size: 19px; font-weight: 650; fill: var(--ink); letter-spacing: -.01em; }
+.am-s { font-family: var(--sans); font-size: 15px; fill: var(--muted); }
+.am-m { font-family: var(--mono); font-size: 14px; fill: var(--muted); }
+.am-big { font-family: var(--sans); font-size: 38px; font-weight: 800; letter-spacing: -.05em; fill: var(--on-solid); }
+.am-on { font-family: var(--sans); font-size: 15px; fill: var(--on-solid); }
+.am-t.am-on { font-size: 19px; font-weight: 650; }
+.am-on-s { font-family: var(--sans); font-size: 14.5px; fill: var(--on-solid-muted); }
+.am-m.am-on-s { font-family: var(--mono); font-size: 13.5px; }
+.am-n { font-family: var(--mono); font-size: 14px; font-weight: 600; fill: var(--accent); }
+.am-n-on { fill: var(--pop); }
+.am-hot-t { fill: var(--accent); font-weight: 500; }
+.am-line { fill: none; stroke: var(--faint); stroke-width: 2; stroke-linejoin: round; }
+.am-hot { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 6; stroke-linejoin: round; }
+.am-ah { fill: var(--faint); }
+.am-ah-hot { fill: var(--accent); }
+.am-lbl { font-family: var(--mono); font-size: 13.5px; fill: var(--muted); }
+.am-lbl-hot { fill: var(--accent); }
+.am-panel:not([hidden]) .am-hot { animation: am-flow 1.2s linear infinite; }
+@keyframes am-flow { to { stroke-dashoffset: -12; } }
+@media (prefers-reduced-motion: reduce) { .am-panel .am-hot { animation: none; } }
+@media (max-width: 899px) {
+  .am-tabs { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .am-tabs button { flex: none; }
+  .am-scroll { overflow-x: auto; margin: 0 -8px; padding: 0 8px 6px; }
+  .am-scroll svg { min-width: 860px; }
+}
+
+/* ═════════ FLOW ═════════ */
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; counter-reset: f; }
+.flow li { position: relative; padding: 26px 24px 28px; background: var(--surface); border-radius: 22px; box-shadow: var(--shadow-sm); counter-increment: f; }
+.flow li::before { content: counter(f); display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 18px; font-size: 16px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 50%; }
+.flow li:last-child::before { background: var(--ok); }
+.flow b { display: block; font-size: 20px; letter-spacing: -.02em; color: var(--ink); }
+.flow span { display: block; margin-top: 8px; font-size: 16px; color: var(--muted); }
+
+/* ═════════ INSTALL ═════════ */
+.install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(20px, 3vw, 48px); align-items: stretch; }
+.steps { display: grid; gap: 12px; counter-reset: s; }
+.steps li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 16px; padding: 22px; background: var(--surface); border-radius: 20px; box-shadow: var(--shadow-sm); counter-increment: s; }
+.steps li::before { content: counter(s); display: grid; place-items: center; width: 44px; height: 44px; font-size: 18px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 12px; }
+.steps b { display: block; font-size: 19px; color: var(--ink); letter-spacing: -.015em; }
+.steps span { font-size: 16px; color: var(--muted); }
+.term { display: flex; flex-direction: column; background: #0c0c0e; color: #e4e4e7; border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
+@media (prefers-color-scheme: dark) { .term { background: #000; } }
+.term-h { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; font-size: 13px; color: #71717a; background: rgba(255,255,255,.04); }
+.term-h i { width: 11px; height: 11px; border-radius: 50%; background: #3f3f46; }
+.term-h span { margin-left: 10px; }
+.term pre { flex: 1; padding: 20px 22px; font-size: clamp(13.5px, 1.05vw, 15.5px); line-height: 1.9; white-space: pre-wrap; word-break: break-word; }
+.term .c { color: #71717a; } .term .g { color: #34d399; } .term .v { color: #c4b5fd; } .term .p { color: #a1a1aa; }
+.copyrow { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 22px 22px; }
+.copy { height: 38px; padding: 0 16px; font-size: 14.5px; font-weight: 500; color: #e4e4e7; background: rgba(255,255,255,.08); border: 0; border-radius: 10px; transition: background-color 150ms; }
+.copy:hover { background: rgba(255,255,255,.14); }
+.copy.done { color: #34d399; }
+.needs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.needs li { padding: 8px 14px; font-family: var(--mono); font-size: 14px; color: var(--text); background: var(--surface); border-radius: 10px; box-shadow: var(--shadow-sm); }
+
+/* ═════════ SECURITY ═════════ */
+.secgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sg { padding: 26px; background: var(--surface); border-radius: 22px; box-shadow: var(--shadow-sm); }
+.sg .ic { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 16px; color: var(--accent); background: var(--accent-soft); border-radius: 12px; }
+.sg .ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.sg b { display: block; font-size: 19px; color: var(--ink); letter-spacing: -.015em; }
+.sg span { display: block; margin-top: 6px; font-size: 16px; color: var(--muted); }
+
+/* ═════════ OPS + ROADMAP ═════════ */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.panel { padding: clamp(26px, 3vw, 44px); background: var(--surface); border-radius: 26px; box-shadow: var(--shadow-sm); }
+.panel .h3 { margin-bottom: 20px; }
+.ops li { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 16px; padding: 12px 0; }
+.ops li + li { box-shadow: 0 -1px 0 var(--tint); }
+.ops code { font-size: 14.5px; color: var(--accent); }
+.ops span { font-size: 16px; color: var(--muted); }
+.todo li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 10px 0; }
+.todo li::before { content: ""; width: 20px; height: 20px; margin-top: 3px; border-radius: 6px; background: var(--ok); }
+.todo li.no::before { background: var(--tint-2); }
+.todo b { display: block; font-size: 17px; color: var(--ink); }
+.todo span { font-size: 15.5px; color: var(--muted); }
+
+/* ═════════ FAQ ═════════ */
+.faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.faq details { padding: 4px 24px; background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-sm); }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; font-size: 18px; font-weight: 600; color: var(--ink); cursor: pointer; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; flex: none; display: grid; place-items: center; width: 30px; height: 30px; font-size: 20px; font-weight: 400; color: var(--accent); background: var(--accent-soft); border-radius: 50%; transition: transform 200ms var(--ease); }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq details p { padding: 0 0 20px; font-size: 16.5px; color: var(--muted); }
+
+/* ═════════ END ═════════ */
+.end { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: end; gap: 28px clamp(32px, 6vw, 120px); margin-top: clamp(72px, 8vw, 128px); padding: clamp(36px, 5vw, 80px); color: var(--on-solid); background: var(--solid); border-radius: 32px; }
+.end .h1 { color: var(--on-solid); font-size: clamp(44px, 6.4vw, 96px); }
+.end .side { display: grid; gap: 22px; justify-items: start; }
+.end .lead { color: var(--on-solid-muted); }
+.end .btn { color: var(--solid); background: var(--on-solid); height: 56px; padding: 0 28px; font-size: 17px; }
+.end .btn:hover { color: #fff; background: var(--accent); }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 28px 0 36px; font-size: 15px; color: var(--faint); }
+
+/* ═════════ responsive ═════════ */
+@media (max-width: 1199px) {
+  .app { grid-template-columns: 64px minmax(0, 1fr); }
+  .app-side .grp, .nav .lbl, .nav .n { display: none; }
+  .nav { justify-content: center; padding: 0; }
+  .app-body { grid-template-columns: minmax(0, 1fr); }
+  .about { display: none; }
+  .c7, .c5, .c4, .c6, .c8 { grid-column: span 6; }
+  .flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .secgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 899px) {
+  .hero-copy, .head, .map-sec, .install, .split, .faq, .end { grid-template-columns: minmax(0, 1fr); }
+  .sys { grid-template-columns: minmax(0, 1fr); }
+  .core::before, .core::after { display: none; }
+  .band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c7, .c5, .c4, .c6, .c8 { grid-column: span 12; }
+  .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  body { font-size: 17px; }
+  .app { height: 440px; grid-template-columns: minmax(0, 1fr); }
+  .app-side { display: none; }
+  .search, .tabs .tab:nth-child(n+4) { display: none; }
+  .files li { grid-template-columns: 20px minmax(0, 1fr) auto; }
+  .files .m { display: none; }
+  .shell-head .r { display: none; }
+  .band, .flow, .secgrid { grid-template-columns: minmax(0, 1fr); }
+  .dash { grid-template-columns: minmax(0, 1fr); }
+  .w2 { grid-column: span 1; }
+  .ops li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .diff { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .pin { transition: none; } .pin-ring, .pulse { animation: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- Hero: the name and the only link sit inside it; there is no navigation bar. -->
+<header class="hero">
+  <div class="hero-top">
+    <span class="name">KEX</span>
+    <a class="btn btn-sm" href="/login">Sign in</a>
+  </div>
+
+  <div class="hero-copy">
+    <h1 class="h1">The code platform you run yourself.</h1>
+    <div class="hero-side">
+      <p class="lead">Git hosting, pull requests, CI, packages and wikis, on your own server. One program, one database, nothing sent anywhere else.</p>
+      <div class="chips"><span class="chip"><i></i>Open source</span><span class="chip"><i></i>AGPL-3.0</span><span class="chip"><i></i>No tracking</span></div>
+    </div>
+  </div>
+
+  <!-- A faithful recreation of a repository page in KEX -->
+  <div class="app" role="img" aria-label="KEX showing the hello-kex repository: sidebar, search, repository tabs, files, README and details">
+    <aside class="app-side" aria-hidden="true">
+      <span class="nav on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg><span class="lbl">Home</span></span>
+      <span class="nav"><svg viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1 3h6l1-3h5"/></svg><span class="lbl">Notifications</span><span class="n">3</span></span>
+      <span class="nav"><svg viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/></svg><span class="lbl">Explore</span></span>
+      <span class="nav"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="lbl">Search</span></span>
+      <span class="grp">devuser / hello-kex</span>
+      <span class="nav"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg><span class="lbl">Code</span></span>
+      <span class="nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5"/></svg><span class="lbl">Issues</span><span class="n">4</span></span>
+      <span class="nav"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16v-5a4 4 0 0 0-4-4h-3"/></svg><span class="lbl">Pull requests</span><span class="n">1</span></span>
+      <span class="nav"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg><span class="lbl">Actions</span></span>
+      <span class="nav"><svg viewBox="0 0 24 24"><path d="M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2z"/><path d="M22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z"/></svg><span class="lbl">Wiki</span></span>
+      <span class="nav"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="lbl">Settings</span></span>
+    </aside>
+    <div class="app-main">
+      <div class="app-head">
+        <span class="crumbs">devuser / <b>hello-kex</b></span>
+        <span class="search"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search or jump to…</span>
+        <span class="av">D</span>
+      </div>
+      <div class="tabs" aria-hidden="true">
+        <span class="tab on">Code</span><span class="tab">Issues <span class="n">4</span></span><span class="tab">Pull requests <span class="n">1</span></span><span class="tab">Actions</span><span class="tab">Projects</span><span class="tab">Wiki</span><span class="tab">Insights</span>
+      </div>
+      <div class="app-body">
+        <div>
+          <p class="repo-title"><span class="av sq">D</span>hello-kex <span class="badge">Public</span></p>
+          <div class="shell">
+            <div class="shell-head"><span class="av g">R</span><b>ram</b> Merge pull request #2 <span class="r"><span class="ok-dot"></span><span class="mono">d3dfed6</span> · 12 commits</span></div>
+            <div class="surf">
+              <ul class="files">
+                <li><svg class="ico" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg><b>.kex/workflows</b><span class="m">Run tests on every push</span><span class="t">2 hours ago</span></li>
+                <li><svg class="ico" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg><b>docs</b><span class="m">Expand the getting started guide</span><span class="t">yesterday</span></li>
+                <li><svg class="ico" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg><b>src</b><span class="m">Greet people by their display name</span><span class="t">yesterday</span></li>
+                <li><svg class="ico" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg><b>test</b><span class="m">Cover empty names</span><span class="t">3 days ago</span></li>
+                <li><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/></svg><b>README.md</b><span class="m">Add install steps</span><span class="t">3 days ago</span></li>
+                <li><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/></svg><b>package.json</b><span class="m">Initial commit</span><span class="t">last week</span></li>
+              </ul>
+            </div>
+          </div>
+          <div class="surf readme"><h4>hello-kex</h4><p>A small greeting library, hosted on our own KEX server.</p></div>
+        </div>
+        <div class="about">
+          <h4>About</h4>
+          <p>A small greeting library, hosted on our own KEX server.</p>
+          <ul>
+            <li><b>8</b> stars</li><li><b>3</b> watching</li><li><b>2</b> forks</li>
+          </ul>
+          <div class="lang"><i></i><i></i></div>
+          <div class="rel"><h4>Latest release</h4><b>v1.2.0</b> <span class="pill">Latest</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <dl class="band" aria-label="KEX in numbers">
+    <div><dt>1</dt><dd>program to install, next to PostgreSQL</dd></div>
+    <div><dt>62</dt><dd>automated tests guard every release</dd></div>
+    <div><dt>~1k</dt><dd>page loads a second on an 8-core server</dd></div>
+    <div><dt>0</dt><dd>trackers. Your data never leaves</dd></div>
+  </dl>
+</header>
+
+<main>
+
+<!-- Real screens -->
+<section class="sec">
+  <div class="head">
+    <h2 class="h2">Everything your team does with code.</h2>
+    <p class="lead">These are the actual screens. Review, test, plan and ship without leaving your own server.</p>
+  </div>
+
+  <div class="bento">
+    <article class="tile c7">
+      <div class="tile-copy"><h3 class="h3">Review before it lands</h3><p class="p">Comment on the exact line, approve, and merge when the checks pass.</p></div>
+      <div class="shot">
+        <p class="pr-top"><span class="merged">Merged</span>Expand guide <span class="faint">#2</span> into <span class="tag">main</span> from <span class="tag">feature/docs</span></p>
+        <div class="thread">
+          <div class="thread-h"><span class="av g">R</span><b>ram</b> commented on docs/guide.md line 13</div>
+          <div class="thread-b">Could this be a heading? It reads like one.</div>
+        </div>
+        <div class="diff">
+          <div class="del"><span>12</span><span>−</span><span>Getting started with the greeter</span></div>
+          <div class="add"><span>12</span><span>+</span><span>## Getting started</span></div>
+          <div class="add"><span>13</span><span>+</span><span>Install it, then call greet() with a name.</span></div>
+        </div>
+        <div class="checks"><span class="check"><span class="ok-dot"></span>Lint passed</span><span class="check"><span class="ok-dot"></span>Tests passed</span><span class="check"><span class="ok-dot"></span>Approved by ram</span></div>
+      </div>
+    </article>
+
+    <article class="tile c5 dark">
+      <div class="tile-copy"><h3 class="h3">Tests on every push</h3><p class="p">Steps from a file in your repository, run on your own machines, streamed live.</p></div>
+      <div class="shot ci">
+        <div class="ci-h"><span class="badge">yml</span>.kex/workflows/ci.yml<span class="r"><span class="pulse"></span>Running</span></div>
+        <div class="ci-b">
+          <div class="ci-line"><span class="n">1</span><span><b>Install</b><code>npm ci</code></span><span class="t">2.1s</span></div>
+          <div class="ci-line"><span class="n">2</span><span><b>Lint</b><code>npm run lint</code></span><span class="t">0.4s</span></div>
+          <div class="ci-line run"><span class="n">3</span><span><b>Test</b><code>npm test</code></span><span class="t">running</span></div>
+          <div class="ci-out">› npm test<br><b>✓ greets by name</b><br><b>✓ handles empty names</b><br>running 3 of 4…</div>
+        </div>
+      </div>
+    </article>
+
+    <article class="tile c5">
+      <div class="tile-copy"><h3 class="h3">Your day at a glance</h3><p class="p">Cards you arrange yourself: repositories, activity, inbox, contributions.</p></div>
+      <div class="shot dash">
+        <div class="w"><h4>Repositories</h4><p class="big">7</p><p class="cap">5 public, 2 private</p></div>
+        <div class="w"><h4>Inbox</h4><p class="big">3</p><p class="cap">unread</p></div>
+        <div class="w w2"><h4>Contributions this week</h4><div class="bars"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i><i class="b5"></i><i class="b6"></i><i class="b7"></i></div></div>
+        <div class="w w2"><ul class="feed"><li><span><b>ram</b> opened a pull request</span><time>5m</time></li><li><span><b>devuser</b> pushed to main</span><time>1h</time></li><li><span><b>sara</b> published v1.2.0</span><time>3h</time></li></ul></div>
+      </div>
+    </article>
+
+    <article class="tile c7">
+      <div class="tile-copy"><h3 class="h3">Track the work</h3><p class="p">Issues with labels and milestones, plus boards to plan what comes next.</p></div>
+      <ul class="shot issues">
+        <li><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5"/></svg><div><b>Greeting should support other languages</b><span class="lbl feat">feature</span><small>#14 opened today by sara</small></div></li>
+        <li><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5"/></svg><div><b>Empty names print "Hello, !"</b><span class="lbl bug">bug</span><small>#12 opened yesterday by ram</small></div></li>
+        <li class="closed"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><div><b>Write a getting started guide</b><span class="lbl docs">docs</span><small>#9 closed by pull request #2</small></div></li>
+      </ul>
+    </article>
+
+    <article class="tile c4">
+      <div class="tile-copy"><h3 class="h3">The right access for everyone</h3><p class="p">Five roles per repository, checked on the server for every request.</p></div>
+      <div class="shot roles">
+        <div class="role"><b>Read</b><div><span>view and clone</span><div class="meter"><i class="on"></i><i></i><i></i><i></i><i></i></div></div></div>
+        <div class="role"><b>Triage</b><div><span>manage issues</span><div class="meter"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div></div></div>
+        <div class="role"><b>Write</b><div><span>push and merge</span><div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div></div></div>
+        <div class="role"><b>Admin</b><div><span>settings and people</span><div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div></div></div>
+      </div>
+    </article>
+
+    <article class="tile c4">
+      <div class="tile-copy"><h3 class="h3">Ship releases</h3><p class="p">Tag a version, write the notes, attach the files people download.</p></div>
+      <div class="shot rel-card">
+        <h4>v1.2.0 <span class="pill">Latest</span></h4>
+        <p>Greets people by display name and handles empty input.</p>
+        <div class="asset"><svg class="ico" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>hello-kex-1.2.0.tgz</span><span>14 KB</span></div>
+      </div>
+    </article>
+
+    <article class="tile c4">
+      <div class="tile-copy"><h3 class="h3">Let your scripts in</h3><p class="p">Access tokens limited to the areas you choose, with an expiry date.</p></div>
+      <div class="shot">
+        <div class="token"><svg class="ico" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg><div><b>deploy-bot</b> <code>kex_7Fq…</code><small>repo, packages · expires in 30 days</small></div></div>
+        <div class="token"><svg class="ico" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg><div><b>laptop git</b> <code>kex_Rk2…</code><small>repo · last used 2 hours ago</small></div></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- World map -->
+<section class="sec">
+  <div class="map-sec">
+    <div>
+      <h2 class="h2">Your code lives where you decide.</h2>
+      <p class="lead">KEX has no servers of its own. Install it in the region you trust, and your team reaches it from anywhere.</p>
+      <div class="places" id="places" role="group" aria-label="Choose where your server is"></div>
+      <p class="here" aria-live="polite"><b id="map-place">Frankfurt</b> <span>holds every repository, issue and upload.</span></p>
+    </div>
+    <figure>
+      <svg id="map" viewBox="0 0 600 220" role="img" aria-label="World map: your server in the chosen city, with lines to developers around the world"></svg>
+      <figcaption class="map-legend"><span><i class="k1"></i>Your server</span><span><i class="k2"></i>Your team, wherever they work</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- System map -->
+<section class="sec">
+  <div class="head">
+    <h2 class="h2">Small enough to understand.</h2>
+    <p class="lead">One program sits in the middle. Your people on one side, your storage on the other. That is the whole installation.</p>
+  </div>
+  <div class="sys">
+    <ul>
+      <li class="node"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><div><b>Browser</b><span>plain web pages</span></div></li>
+      <li class="node"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 5-6 4-11 8"/></svg></span><div><b>Git</b><span>clone and push over HTTPS</span></div></li>
+      <li class="node"><span class="ic"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></span><div><b>CI runners</b><span>separate machines</span></div></li>
+    </ul>
+    <div class="core">
+      <p class="nm">KEX</p>
+      <p>A single Node.js program that serves the pages, checks every permission, runs Git and hands jobs to runners.</p>
+      <ul><li>Pages</li><li>REST API</li><li>Permissions</li><li>Git</li><li>Background jobs</li><li>Webhooks</li></ul>
+    </div>
+    <ul>
+      <li class="node"><span class="ic"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><div><b>PostgreSQL</b><span>accounts, issues, settings</span></div></li>
+      <li class="node"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg></span><div><b>Data folder</b><span>repositories, wikis, uploads</span></div></li>
+    </ul>
+  </div>
+</section>
+
+<!-- Architecture maps -->
+<section class="sec" id="arch">
+  <div class="head">
+    <h2 class="h2">Architecture, mapped.</h2>
+    <p class="lead">Five maps of how KEX really works inside: where it runs, how a request is checked, what a push does, how background work flows, and what data it keeps.</p>
+  </div>
+
+  <!-- arrowheads shared by every map -->
+  <svg class="am-defs" aria-hidden="true" focusable="false"><defs>
+    <marker id="am-ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="am-ah"/></marker>
+    <marker id="am-ah-hot" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="am-ah-hot"/></marker>
+  </defs></svg>
+
+  <div class="am-tabs" role="tablist" aria-label="Architecture maps">
+    <button role="tab" id="am-t1" aria-controls="am-p1" aria-selected="true">Deployment</button>
+    <button role="tab" id="am-t2" aria-controls="am-p2" aria-selected="false" tabindex="-1">Request pipeline</button>
+    <button role="tab" id="am-t3" aria-controls="am-p3" aria-selected="false" tabindex="-1">Git push</button>
+    <button role="tab" id="am-t4" aria-controls="am-p4" aria-selected="false" tabindex="-1">Background jobs</button>
+    <button role="tab" id="am-t5" aria-controls="am-p5" aria-selected="false" tabindex="-1">Data model</button>
+  </div>
+
+  <div class="am-stage">
+
+    <!-- 1. Deployment -->
+    <figure class="am-panel" role="tabpanel" id="am-p1" aria-labelledby="am-t1">
+      <div class="am-scroll">
+      <svg viewBox="0 0 1160 560" role="img" aria-label="Deployment map: your team reaches nginx over HTTPS; nginx forwards to KEX on port 3000; KEX uses PostgreSQL and a data folder; CI runners on other machines claim jobs; monitoring reads metrics; backups copy the database and folder">
+        <rect class="am-zone" x="250" y="24" width="890" height="364" rx="26"/>
+        <text class="am-zl" x="276" y="58">Your server</text>
+
+        <path class="am-line" d="M210 205 H282" marker-end="url(#am-ah)"/><text class="am-lbl" x="216" y="194">HTTPS</text>
+        <path class="am-line" d="M490 205 H552" marker-end="url(#am-ah)"/><text class="am-lbl" x="494" y="232">:3000</text>
+        <path class="am-line" d="M830 140 H862 V120 H892" marker-end="url(#am-ah)"/><text class="am-lbl" x="840" y="108">SQL</text>
+        <path class="am-line" d="M830 270 H862 V295 H892" marker-end="url(#am-ah)"/><text class="am-lbl" x="838" y="316">files</text>
+        <path class="am-hot" d="M695 430 V330" marker-end="url(#am-ah-hot)"/><text class="am-lbl am-lbl-hot" x="708" y="400">claim jobs, stream logs</text>
+        <path class="am-line" d="M390 430 V408 H610 V330" marker-end="url(#am-ah)"/><text class="am-lbl" x="400" y="424">reads /metrics</text>
+        <path class="am-line" d="M1010 370 V422" marker-end="url(#am-ah)"/><path class="am-line" d="M1010 170 V200"/>
+        <text class="am-lbl" x="1022" y="404">copy</text>
+
+        <rect class="am-node" x="20" y="150" width="190" height="110" rx="18"/>
+        <text class="am-t" x="42" y="196">Your team</text><text class="am-s" x="42" y="222">browsers and git</text>
+
+        <rect class="am-node" x="290" y="150" width="200" height="110" rx="18"/>
+        <text class="am-t" x="312" y="196">nginx or Caddy</text><text class="am-s" x="312" y="222">HTTPS on port 443</text>
+
+        <rect class="am-core" x="560" y="86" width="270" height="244" rx="22"/>
+        <text class="am-big" x="584" y="134">KEX</text><text class="am-on-s" x="584" y="160">one Node.js process</text>
+        <rect class="am-chip" x="584" y="178" width="222" height="30" rx="9"/><text class="am-on" x="598" y="198">Web pages and API</text>
+        <rect class="am-chip" x="584" y="214" width="222" height="30" rx="9"/><text class="am-on" x="598" y="234">Git over HTTPS</text>
+        <rect class="am-chip" x="584" y="250" width="222" height="30" rx="9"/><text class="am-on" x="598" y="270">Background job worker</text>
+        <rect class="am-chip" x="584" y="286" width="222" height="30" rx="9"/><text class="am-on" x="598" y="306">Hourly cleanup</text>
+
+        <rect class="am-node" x="900" y="64" width="220" height="106" rx="18"/>
+        <text class="am-t" x="922" y="108">PostgreSQL</text><text class="am-s" x="922" y="134">accounts, issues, jobs</text>
+
+        <rect class="am-node" x="900" y="200" width="220" height="170" rx="18"/>
+        <text class="am-t" x="922" y="244">Data folder</text>
+        <text class="am-m" x="922" y="276">repos/</text><text class="am-m" x="922" y="300">repos/…wiki.git</text><text class="am-m" x="922" y="324">objects/</text><text class="am-m" x="922" y="348">git-hooks/</text>
+
+        <rect class="am-node" x="290" y="430" width="200" height="104" rx="18"/>
+        <text class="am-t" x="312" y="474">Monitoring</text><text class="am-s" x="312" y="500">Prometheus, uptime</text>
+
+        <rect class="am-node am-node-hot" x="560" y="430" width="270" height="104" rx="18"/>
+        <text class="am-t" x="584" y="474">CI runners</text><text class="am-s" x="584" y="500">other machines, Docker</text>
+
+        <rect class="am-node" x="900" y="430" width="220" height="104" rx="18"/>
+        <text class="am-t" x="922" y="474">Backups</text><text class="am-s" x="922" y="500">pg_dump and tar</text>
+      </svg>
+      </div>
+      <figcaption>Only the proxy faces the internet. KEX listens on 127.0.0.1, and runners connect out to it, so nothing reaches into them.</figcaption>
+    </figure>
+
+    <!-- 2. Request pipeline -->
+    <figure class="am-panel" role="tabpanel" id="am-p2" aria-labelledby="am-t2" hidden>
+      <div class="am-scroll">
+      <svg viewBox="0 0 1160 540" role="img" aria-label="Request pipeline: a request gets an id, passes size and rate limits, is identified by session or token, is checked for forgery, is routed, passes the permission check, does its work in PostgreSQL and Git, and returns with security headers. Without access to a private repository the answer is not found.">
+        <path class="am-line" d="M200 110 H240" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M430 110 H470" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M660 110 H700" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M890 110 H930" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M1030 162 V238" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M930 300 H898" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M700 300 H668" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M470 300 H438" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M240 300 H208" marker-end="url(#am-ah)"/>
+        <path class="am-hot" d="M1030 352 V418" marker-end="url(#am-ah-hot)"/><text class="am-lbl am-lbl-hot" x="868" y="392">private, no access</text>
+
+        <rect class="am-node" x="10" y="58" width="190" height="104" rx="18"/>
+        <text class="am-n" x="30" y="92">1</text><text class="am-t" x="30" y="118">Request id</text><text class="am-s" x="30" y="142">on every log line</text>
+        <rect class="am-node" x="240" y="58" width="190" height="104" rx="18"/>
+        <text class="am-n" x="260" y="92">2</text><text class="am-t" x="260" y="118">Limits</text><text class="am-s" x="260" y="142">body size, request rate</text>
+        <rect class="am-node" x="470" y="58" width="190" height="104" rx="18"/>
+        <text class="am-n" x="490" y="92">3</text><text class="am-t" x="490" y="118">Who is it?</text><text class="am-s" x="490" y="142">session or access token</text>
+        <rect class="am-node" x="700" y="58" width="190" height="104" rx="18"/>
+        <text class="am-n" x="720" y="92">4</text><text class="am-t" x="720" y="118">Is it genuine?</text><text class="am-s" x="720" y="142">CSRF token and origin</text>
+        <rect class="am-node" x="930" y="58" width="200" height="104" rx="18"/>
+        <text class="am-n" x="950" y="92">5</text><text class="am-t" x="950" y="118">Route</text><text class="am-s" x="950" y="142">match the address</text>
+
+        <rect class="am-core" x="930" y="248" width="200" height="104" rx="18"/>
+        <text class="am-n am-n-on" x="950" y="282">6</text><text class="am-t am-on" x="950" y="308">Permission</text><text class="am-on-s" x="950" y="332">one check for all repos</text>
+        <rect class="am-node" x="700" y="248" width="190" height="104" rx="18"/>
+        <text class="am-n" x="720" y="282">7</text><text class="am-t" x="720" y="308">Service</text><text class="am-s" x="720" y="332">the actual work</text>
+        <rect class="am-node" x="470" y="248" width="190" height="104" rx="18"/>
+        <text class="am-n" x="490" y="282">8</text><text class="am-t" x="490" y="308">PostgreSQL, Git</text><text class="am-s" x="490" y="332">read and write</text>
+        <rect class="am-node" x="240" y="248" width="190" height="104" rx="18"/>
+        <text class="am-n" x="260" y="282">9</text><text class="am-t" x="260" y="308">Response</text><text class="am-s" x="260" y="332">with security headers</text>
+        <rect class="am-node am-node-ok" x="10" y="248" width="190" height="104" rx="18"/>
+        <text class="am-t" x="30" y="296">Your browser</text><text class="am-s" x="30" y="322">gets the page</text>
+
+        <rect class="am-node am-node-hot" x="905" y="426" width="225" height="96" rx="18"/>
+        <text class="am-t" x="927" y="468">404 Not found</text><text class="am-s" x="927" y="494">same as if it didn't exist</text>
+      </svg>
+      </div>
+      <figcaption>Steps 1 to 6 run for every request, in this order. Step 6 is one shared function, so no page can skip it.</figcaption>
+    </figure>
+
+    <!-- 3. Git push -->
+    <figure class="am-panel" role="tabpanel" id="am-p3" aria-labelledby="am-t3" hidden>
+      <div class="am-scroll">
+      <svg viewBox="0 0 1160 520" role="img" aria-label="Git push map: git push goes through the proxy to KEX, which checks the password or token and write access, then git http-backend receives the objects, the pre-receive hook checks branch rules, refs are updated, and a repo.refresh job updates branches, starts CI runs, sends webhooks and notifications">
+        <path class="am-line" d="M200 110 H240" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M430 110 H470" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M660 110 H700" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M890 110 H930" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M1030 162 V230" marker-end="url(#am-ah)"/><text class="am-lbl" x="1042" y="202">allowed</text>
+        <path class="am-line" d="M930 282 H898" marker-end="url(#am-ah)"/>
+        <path class="am-hot" d="M795 334 V364 H170 V398" marker-end="url(#am-ah-hot)"/>
+        <path class="am-hot" d="M465 364 V398" marker-end="url(#am-ah-hot)"/>
+        <path class="am-hot" d="M760 364 V398" marker-end="url(#am-ah-hot)"/>
+        <path class="am-hot" d="M1035 364 V398" marker-end="url(#am-ah-hot)"/>
+        <path class="am-hot" d="M1130 110 H1146 V40 H40 V52" marker-end="url(#am-ah-hot)"/>
+
+        <rect class="am-node" x="10" y="58" width="190" height="104" rx="18"/>
+        <text class="am-t" x="30" y="104">git push</text><text class="am-s" x="30" y="130">from your computer</text>
+        <rect class="am-node" x="240" y="58" width="190" height="104" rx="18"/>
+        <text class="am-t" x="260" y="104">Proxy</text><text class="am-s" x="260" y="130">HTTPS</text>
+        <rect class="am-node" x="470" y="58" width="190" height="104" rx="18"/>
+        <text class="am-t" x="490" y="104">Sign-in check</text><text class="am-s" x="490" y="130">password or token, write</text>
+        <rect class="am-node" x="700" y="58" width="190" height="104" rx="18"/>
+        <text class="am-t" x="720" y="104">git http-backend</text><text class="am-s" x="720" y="130">receives the objects</text>
+        <rect class="am-core" x="930" y="58" width="200" height="104" rx="18"/>
+        <text class="am-t am-on" x="950" y="98">Branch rules</text><text class="am-on-s" x="950" y="122">pre-receive hook</text><text class="am-on-s" x="950" y="144">no delete, no force-push</text>
+        <text class="am-lbl am-lbl-hot" x="40" y="32">a broken rule refuses the whole push, nothing is stored</text>
+
+        <rect class="am-node" x="930" y="230" width="200" height="104" rx="18"/>
+        <text class="am-t" x="950" y="276">Branches move</text><text class="am-s" x="950" y="302">refs updated on disk</text>
+        <rect class="am-node am-node-hot" x="690" y="230" width="210" height="104" rx="18"/>
+        <text class="am-m am-hot-t" x="712" y="270">repo.refresh</text><text class="am-t" x="712" y="296">One job queued</text><text class="am-s" x="712" y="320">then it fans out</text>
+
+        <rect class="am-node" x="60" y="406" width="230" height="96" rx="18"/>
+        <text class="am-t" x="82" y="448">Branch list</text><text class="am-s" x="82" y="474">cache refreshed</text>
+        <rect class="am-node" x="355" y="406" width="230" height="96" rx="18"/>
+        <text class="am-t" x="377" y="448">CI runs</text><text class="am-s" x="377" y="474">from .kex/workflows</text>
+        <rect class="am-node" x="650" y="406" width="230" height="96" rx="18"/>
+        <text class="am-t" x="672" y="448">Webhooks</text><text class="am-s" x="672" y="474">signed and sent</text>
+        <rect class="am-node" x="925" y="406" width="220" height="96" rx="18"/>
+        <text class="am-t" x="947" y="448">Activity</text><text class="am-s" x="947" y="474">feed and watchers</text>
+      </svg>
+      </div>
+      <figcaption>The same follow-up job runs after a push, a merge, or a file edited in the browser, so all three behave the same.</figcaption>
+    </figure>
+
+    <!-- 4. Background jobs -->
+    <figure class="am-panel" role="tabpanel" id="am-p4" aria-labelledby="am-t4" hidden>
+      <div class="am-scroll">
+      <svg viewBox="0 0 1160 470" role="img" aria-label="Background jobs map: pushes, issues and comments, releases and webhook events add jobs to a table in PostgreSQL; a worker inside KEX takes them one at a time with FOR UPDATE SKIP LOCKED and runs five kinds of job: repo.refresh, notify.issue, notify.release, webhook.dispatch and webhook.deliver">
+        <path class="am-line" d="M240 72 H280 V210 H318" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M240 162 H280"/>
+        <path class="am-line" d="M240 252 H280"/>
+        <path class="am-line" d="M240 342 H280 V230"/>
+        <path class="am-hot" d="M560 220 H608" marker-end="url(#am-ah-hot)"/><text class="am-lbl am-lbl-hot" x="562" y="200">takes one</text>
+        <path class="am-line" d="M820 220 H850 V65 H878" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M850 150 H878" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M820 220 H878" marker-end="url(#am-ah)" />
+        <path class="am-line" d="M850 220 V320 H878" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M850 320 V405 H878" marker-end="url(#am-ah)"/>
+
+        <rect class="am-node" x="20" y="36" width="220" height="72" rx="16"/><text class="am-t" x="40" y="78">A push or merge</text>
+        <rect class="am-node" x="20" y="126" width="220" height="72" rx="16"/><text class="am-t" x="40" y="168">An issue or comment</text>
+        <rect class="am-node" x="20" y="216" width="220" height="72" rx="16"/><text class="am-t" x="40" y="258">A release</text>
+        <rect class="am-node" x="20" y="306" width="220" height="72" rx="16"/><text class="am-t" x="40" y="348">Any hooked event</text>
+
+        <rect class="am-node" x="326" y="130" width="234" height="180" rx="20"/>
+        <text class="am-t" x="350" y="174">Job table</text><text class="am-s" x="350" y="200">in PostgreSQL</text><text class="am-s" x="350" y="236">waits here and survives</text><text class="am-s" x="350" y="260">a restart</text>
+
+        <rect class="am-core" x="616" y="130" width="204" height="180" rx="20"/>
+        <text class="am-t am-on" x="640" y="174">Worker</text><text class="am-on-s" x="640" y="200">inside KEX</text>
+        <text class="am-m am-on-s" x="640" y="246">FOR UPDATE</text><text class="am-m am-on-s" x="640" y="268">SKIP LOCKED</text>
+
+        <rect class="am-node" x="886" y="30" width="260" height="72" rx="16"/><text class="am-m am-hot-t" x="906" y="60">repo.refresh</text><text class="am-s" x="906" y="84">branches, CI runs, activity</text>
+        <rect class="am-node" x="886" y="114" width="260" height="72" rx="16"/><text class="am-m am-hot-t" x="906" y="144">notify.issue</text><text class="am-s" x="906" y="168">inbox for the right people</text>
+        <rect class="am-node" x="886" y="198" width="260" height="72" rx="16"/><text class="am-m am-hot-t" x="906" y="228">notify.release</text><text class="am-s" x="906" y="252">watchers hear about it</text>
+        <rect class="am-node" x="886" y="284" width="260" height="72" rx="16"/><text class="am-m am-hot-t" x="906" y="314">webhook.dispatch</text><text class="am-s" x="906" y="338">one delivery per hook</text>
+        <rect class="am-node" x="886" y="368" width="260" height="72" rx="16"/><text class="am-m am-hot-t" x="906" y="398">webhook.deliver</text><text class="am-s" x="906" y="422">signed request, recorded</text>
+      </svg>
+      </div>
+      <figcaption>Pages answer straight away and slow work happens here. Because jobs are rows locked one at a time, two workers never take the same job.</figcaption>
+    </figure>
+
+    <!-- 5. Data model -->
+    <figure class="am-panel" role="tabpanel" id="am-p5" aria-labelledby="am-t5" hidden>
+      <div class="am-scroll">
+      <svg viewBox="0 0 1160 560" role="img" aria-label="Data model: an account, a person or organization, owns repositories, packages and, for organizations, teams; a person's sessions, tokens and notifications are private. A repository holds issues and pull requests with comments and reviews, workflow runs with jobs, releases with files, webhooks with deliveries, and labels, milestones and boards.">
+        <path class="am-line" d="M220 275 H322" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M125 230 V122" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M220 250 H272 V86 H322" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M125 320 V418" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M240 454 H322" marker-end="url(#am-ah)"/>
+        <path class="am-hot" d="M530 275 H582 V66 H632" marker-end="url(#am-ah-hot)"/>
+        <path class="am-hot" d="M582 176 H632" marker-end="url(#am-ah-hot)"/>
+        <path class="am-hot" d="M582 275 V286 H632" marker-end="url(#am-ah-hot)"/>
+        <path class="am-hot" d="M582 286 V396 H632" marker-end="url(#am-ah-hot)"/>
+        <path class="am-hot" d="M582 396 V506 H632" marker-end="url(#am-ah-hot)"/>
+        <path class="am-line" d="M860 66 H892" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M860 176 H892" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M860 286 H892" marker-end="url(#am-ah)"/>
+        <path class="am-line" d="M860 396 H892" marker-end="url(#am-ah)"/>
+
+        <rect class="am-node" x="20" y="40" width="210" height="82" rx="16"/><text class="am-t" x="40" y="76">Teams</text><text class="am-s" x="40" y="100">organizations only</text>
+        <rect class="am-node" x="330" y="40" width="210" height="92" rx="16"/><text class="am-t" x="350" y="76">Private to you</text><text class="am-s" x="350" y="100">sessions, tokens,</text><text class="am-s" x="350" y="120">notifications</text>
+        <rect class="am-node am-node-ok" x="20" y="230" width="200" height="90" rx="18"/><text class="am-t" x="40" y="268">Account</text><text class="am-s" x="40" y="294">person or organization</text>
+        <rect class="am-core" x="330" y="230" width="200" height="90" rx="18"/><text class="am-t am-on" x="350" y="268">Repository</text><text class="am-on-s" x="350" y="294">Git history on disk</text>
+        <rect class="am-node" x="20" y="418" width="220" height="82" rx="16"/><text class="am-t" x="40" y="454">Packages</text><text class="am-s" x="40" y="478">owned by an account</text>
+        <rect class="am-node" x="330" y="418" width="210" height="82" rx="16"/><text class="am-t" x="350" y="454">Versions</text><text class="am-s" x="350" y="478">and their files</text>
+
+        <rect class="am-node" x="640" y="26" width="220" height="82" rx="16"/><text class="am-t" x="660" y="62">Issues and PRs</text><text class="am-s" x="660" y="86">a PR is an issue + branch</text>
+        <rect class="am-node" x="640" y="136" width="220" height="82" rx="16"/><text class="am-t" x="660" y="172">Workflow runs</text><text class="am-s" x="660" y="196">from .kex/workflows</text>
+        <rect class="am-node" x="640" y="246" width="220" height="82" rx="16"/><text class="am-t" x="660" y="282">Releases</text><text class="am-s" x="660" y="306">tag and notes</text>
+        <rect class="am-node" x="640" y="356" width="220" height="82" rx="16"/><text class="am-t" x="660" y="392">Webhooks</text><text class="am-s" x="660" y="416">URL and secret</text>
+        <rect class="am-node" x="640" y="466" width="220" height="82" rx="16"/><text class="am-t" x="660" y="502">Planning</text><text class="am-s" x="660" y="526">labels, milestones, boards</text>
+
+        <rect class="am-node" x="900" y="26" width="240" height="82" rx="16"/><text class="am-t" x="920" y="62">Comments, reviews</text><text class="am-s" x="920" y="86">and line comments</text>
+        <rect class="am-node" x="900" y="136" width="240" height="82" rx="16"/><text class="am-t" x="920" y="172">Jobs and logs</text><text class="am-s" x="920" y="196">one per job in the file</text>
+        <rect class="am-node" x="900" y="246" width="240" height="82" rx="16"/><text class="am-t" x="920" y="282">Release files</text><text class="am-s" x="920" y="306">stored in objects/</text>
+        <rect class="am-node" x="900" y="356" width="240" height="82" rx="16"/><text class="am-t" x="920" y="392">Deliveries</text><text class="am-s" x="920" y="416">what was sent, the reply</text>
+      </svg>
+      </div>
+      <figcaption>Delete a repository and everything to its right goes with it. Text lives in PostgreSQL; Git history and uploaded files live in the data folder.</figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<!-- Flow -->
+<section class="sec">
+  <div class="head">
+    <h2 class="h2">From a push to a release.</h2>
+    <p class="lead">What a normal change looks like, start to finish.</p>
+  </div>
+  <ol class="flow">
+    <li><b>Push a branch</b><span>Your commits arrive over HTTPS and show up at once.</span></li>
+    <li><b>Open a pull request</b><span>Say what changed. Reviewers get notified.</span></li>
+    <li><b>Tests run</b><span>A runner picks up the job and reports each step.</span></li>
+    <li><b>Review and merge</b><span>Threads resolved, approval in, merged.</span></li>
+    <li><b>Release</b><span>Tag it, write notes, attach the files.</span></li>
+  </ol>
+</section>
+
+<!-- Install -->
+<section class="sec">
+  <div class="head">
+    <h2 class="h2">Running in three steps.</h2>
+    <p class="lead">With Docker Compose, PostgreSQL comes along and the database sets itself up on first start.</p>
+  </div>
+  <div class="install">
+    <div>
+      <ol class="steps">
+        <li><div><b>Set two values</b><span>A database password and the address people will type.</span></div></li>
+        <li><div><b>Start it</b><span>KEX and PostgreSQL come up together.</span></div></li>
+        <li><div><b>Put HTTPS in front</b><span>Point nginx or Caddy at port 3000. A sample config is included.</span></div></li>
+      </ol>
+      <ul class="needs"><li>Node.js 22.5+</li><li>Git 2.38+</li><li>PostgreSQL 15+</li></ul>
+    </div>
+    <div class="term">
+      <div class="term-h"><i></i><i></i><i></i><span>server</span></div>
+<pre><span class="c"># 1. settings</span>
+<span class="p">$</span> cp deploy/.env.example .env
+<span class="p">$</span> nano .env   <span class="c"># POSTGRES_PASSWORD, KEX_PUBLIC_ORIGIN</span>
+
+<span class="c"># 2. start</span>
+<span class="p">$</span> docker compose up -d --build
+<span class="g">✔ Container kex-postgres-1  Healthy</span>
+<span class="g">✔ Container kex-kex-1       Started</span>
+
+<span class="c"># 3. check</span>
+<span class="p">$</span> curl -s localhost:3000/api/health
+<span class="v">{"status":"ok","db":{"ok":true,"driver":"pg",
+ "migration":"005_avatars"},"git":{"ok":true}}</span></pre>
+      <div class="copyrow">
+        <button class="copy" type="button" data-copy="cp deploy/.env.example .env">Copy step 1</button>
+        <button class="copy" type="button" data-copy="docker compose up -d --build">Copy step 2</button>
+        <button class="copy" type="button" data-copy="curl -s localhost:3000/api/health">Copy step 3</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Security -->
+<section class="sec">
+  <div class="head">
+    <h2 class="h2">Careful by default.</h2>
+    <p class="lead">Every request is checked on the server. A private repository answers as if it does not exist.</p>
+  </div>
+  <div class="secgrid">
+    <div class="sg"><span class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><b>Passwords</b><span>Scrambled with scrypt and a salt per account. Sign-in attempts are limited.</span></div>
+    <div class="sg"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></svg></span><b>Tokens</b><span>Sessions and access tokens are stored only as fingerprints.</span></div>
+    <div class="sg"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></span><b>Forged requests</b><span>Every change needs a matching token from your own site.</span></div>
+    <div class="sg"><span class="ic"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></span><b>Safe Git</b><span>Commands run without a shell, after names and paths are checked.</span></div>
+    <div class="sg"><span class="ic"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span><b>Webhooks</b><span>Signed, and refused if they point at your private network.</span></div>
+    <div class="sg"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 4h6M10 4v6l-5 9a1 1 0 0 0 1 1.5h12a1 1 0 0 0 1-1.5l-5-9V4"/></svg></span><b>Isolated CI</b><span>Jobs run elsewhere with a read-only pass that ends with the job.</span></div>
+  </div>
+</section>
+
+<!-- Ops + roadmap -->
+<section class="sec">
+  <div class="split">
+    <div class="panel">
+      <h2 class="h3">Easy to look after</h2>
+      <ul class="ops">
+        <li><code>/api/health</code><span>Is it up? Database, Git and upgrade status.</span></li>
+        <li><code>/metrics</code><span>How busy? Requests, speed, queue length.</span></li>
+        <li><code>request_id</code><span>What happened? The same id in logs and errors.</span></li>
+        <li><code>pg_dump + tar</code><span>Backups: the database and one folder.</span></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h2 class="h3">Honest roadmap</h2>
+      <ul class="todo">
+        <li><div><b>Git hosting, reviews, CI, packages, wikis</b><span>Built and tested.</span></div></li>
+        <li class="no"><div><b>SSH for Git</b><span>Use HTTPS with a token for now.</span></div></li>
+        <li class="no"><div><b>Two-step sign-in</b><span>No authenticator apps or passkeys yet.</span></div></li>
+        <li class="no"><div><b>Secrets for CI</b><span>No secrets store for workflows yet.</span></div></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="sec">
+  <div class="head"><h2 class="h2">Questions, answered.</h2></div>
+  <div class="faq">
+    <details><summary>What do I need to run it?</summary><p>Node.js 22.5 or newer, Git 2.38 or newer, PostgreSQL 15 or newer and a folder for your repositories. Docker Compose includes the database.</p></details>
+    <details><summary>How big a server does it need?</summary><p>A small virtual server is enough for a team. Our own test on an 8-core machine served about 1,000 repository pages a second.</p></details>
+    <details><summary>Can I clone over SSH?</summary><p>Not yet. Clone and push over HTTPS with your password or an access token.</p></details>
+    <details><summary>Does it send data anywhere?</summary><p>No. KEX only contacts other machines for webhooks you set up yourself.</p></details>
+    <details><summary>How do I back it up?</summary><p>Save the PostgreSQL database and the data folder at about the same time. That is everything.</p></details>
+    <details><summary>What is the licence?</summary><p>AGPL-3.0-or-later. Use it, change it, share it. If you offer a changed version as a service, share those changes too.</p></details>
+  </div>
+</section>
+
+<!-- End -->
+<section class="end">
+  <h2 class="h1">Your code. Your server.</h2>
+  <div class="side">
+    <p class="lead">If this installation is yours, sign in and create your first repository.</p>
+    <a class="btn" href="/login">Sign in</a>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot"><span>KEX · open-source code hosting you run yourself</span><span>AGPL-3.0-or-later</span></footer>
+</div>
+
+<script>
+(() => {
+  for (const b of document.querySelectorAll('.copy')) {
+    const label = b.textContent;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; b.classList.add('done'); }
+      catch { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = label; b.classList.remove('done'); }, 1600);
+    });
+  }
+
+  /* dotted world map: land as [row, firstColumn, lastColumn] on a 60×22 grid (6° per cell, 78°N to 54°S) */
+  const LAND = [
+    [0,12,17],[0,21,26],[0,46,48],[1,3,6],[1,8,18],[1,21,25],[1,33,35],[1,36,58],
+    [2,3,6],[2,7,14],[2,17,19],[2,22,23],[2,26,27],[2,31,58],[3,7,14],[3,17,19],[3,29,29],[3,31,56],
+    [4,9,20],[4,29,55],[5,9,19],[5,30,53],[6,9,17],[6,28,29],[6,32,33],[6,34,51],[6,53,53],
+    [7,10,16],[7,28,51],[7,52,52],[8,11,14],[8,16,16],[8,27,39],[8,40,50],
+    [9,12,15],[9,16,17],[9,27,39],[9,42,45],[9,46,48],[10,14,15],[10,27,38],[10,42,44],[10,46,48],[10,50,50],
+    [11,16,20],[11,28,38],[11,42,43],[11,46,47],[11,50,50],[12,17,21],[12,31,37],[12,46,49],
+    [13,16,24],[13,31,36],[13,47,52],[13,53,54],[14,17,24],[14,32,36],[14,48,50],[14,53,55],
+    [15,18,23],[15,32,36],[15,38,38],[15,51,54],[16,18,23],[16,32,35],[16,37,38],[16,49,54],
+    [17,18,22],[17,32,35],[17,49,55],[18,18,21],[18,33,34],[18,49,50],[18,52,55],
+    [19,18,20],[19,54,54],[19,58,59],[20,18,19],[20,57,58],[21,18,19],
+  ];
+  const PLACES = [['Frankfurt', 50.1, 8.7], ['Hyderabad', 17.4, 78.5], ['Virginia', 38.9, -77.5], ['São Paulo', -23.5, -46.6], ['Singapore', 1.3, 103.8], ['Sydney', -33.9, 151.2]];
+  /* example team members spread across the world */
+  const TEAM = [[51.5, -0.1], [40.7, -74.0], [37.8, -122.4], [19.1, 72.9], [35.7, 139.7], [-33.9, 18.4], [6.5, 3.4], [-37.8, 145.0], [52.5, 13.4], [43.7, -79.4]];
+  const xy = (lat, lon) => [((lon + 180) / 6) * 10, ((78 - lat) / 6) * 10];
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('map');
+  const el = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+  const land = el('g', { class: 'land' });
+  for (const [row, a, b] of LAND) for (let c = a; c <= b; c++) land.appendChild(el('circle', { cx: c * 10 + 5, cy: row * 10 + 5, r: 2.4 }));
+  svg.appendChild(land);
+  const routes = el('g', {});
+  svg.appendChild(routes);
+  for (const [lat, lon] of TEAM) { const [x, y] = xy(lat, lon); svg.appendChild(el('circle', { class: 'dev', cx: x, cy: y, r: 3 })); }
+  const pin = el('g', { class: 'pin' });
+  pin.appendChild(el('circle', { class: 'pin-ring', r: 7 }));
+  pin.appendChild(el('circle', { class: 'pin-core', r: 6 }));
+  svg.appendChild(pin);
+  const placeName = document.getElementById('map-place');
+  const places = document.getElementById('places');
+  function go(i) {
+    const [name, lat, lon] = PLACES[i];
+    const [px, py] = xy(lat, lon);
+    pin.style.transform = `translate(${px}px, ${py}px)`;
+    while (routes.firstChild) routes.firstChild.remove();
+    for (const [tlat, tlon] of TEAM) {
+      const [tx, ty] = xy(tlat, tlon);
+      const mx = (px + tx) / 2; const my = Math.min(py, ty) - Math.abs(px - tx) * 0.18 - 8;
+      routes.appendChild(el('path', { class: 'route', d: `M${tx} ${ty} Q${mx} ${my} ${px} ${py}` }));
+    }
+    placeName.textContent = name;
+    [...places.children].forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+  }
+  PLACES.forEach(([name], i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'place'; b.textContent = name;
+    b.addEventListener('click', () => go(i));
+    places.appendChild(b);
+  });
+  go(0);
+
+  /* architecture map tabs: arrow keys move between them */
+  const tabs = [...document.querySelectorAll('.am-tabs [role="tab"]')];
+  function show(t, focus) {
+    for (const x of tabs) {
+      const on = x === t;
+      x.setAttribute('aria-selected', String(on));
+      x.tabIndex = on ? 0 : -1;
+      document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
+    }
+    if (focus) t.focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => show(t, false));
+    t.addEventListener('keydown', (e) => {
+      const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (k) { e.preventDefault(); show(tabs[(i + k + tabs.length) % tabs.length], true); }
+      if (e.key === 'Home') { e.preventDefault(); show(tabs[0], true); }
+      if (e.key === 'End') { e.preventDefault(); show(tabs[tabs.length - 1], true); }
+    });
+  });
+})();
+</script>
+</body>
+</html>

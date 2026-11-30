@@ -1,0 +1,49 @@
+# Single-host deployment: PostgreSQL + KEX. Put a TLS reverse proxy in front
+# (see deploy/nginx.conf). Copy deploy/.env.example to .env and fill it in.
+#
+#   docker compose up -d
+#
+# CI runners are not part of this file on purpose: they execute repository code
+# and belong on separate, disposable machines (see docs/CI.md).
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kex
+      POSTGRES_USER: kex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kex -d kex"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kex:
+    build: .
+    image: kex:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://kex:${POSTGRES_PASSWORD}@postgres:5432/kex
+      KEX_PUBLIC_ORIGIN: ${KEX_PUBLIC_ORIGIN:?set KEX_PUBLIC_ORIGIN in .env}
+      KEX_TRUST_PROXY: "1"
+      KEX_RUNNER_TOKEN: ${KEX_RUNNER_TOKEN:-}
+      KEX_METRICS_TOKEN: ${KEX_METRICS_TOKEN:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      SUPABASE_PROVIDERS: ${SUPABASE_PROVIDERS:-}
+      KEX_PASSWORD_LOGIN: ${KEX_PASSWORD_LOGIN:-true}
+    volumes:
+      - kexdata:/data
+    # Only the reverse proxy should reach this port.
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  pgdata:
+  kexdata:
