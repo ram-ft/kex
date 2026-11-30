@@ -283,27 +283,14 @@ It needs **Git** installed.
 
 ### Install
 
-**Windows (PowerShell), no Node.js needed:**
-
-```powershell
-irm https://raw.githubusercontent.com/ram-ft/kex/main/install.ps1 | iex
-```
-
-**macOS (Apple silicon) / Linux (x64), no Node.js needed:**
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/ram-ft/kex/main/install.sh | sh
-```
-
-**With Node.js 18+:**
+Needs [Node.js](https://nodejs.org) 18+ and [Git](https://git-scm.com):
 
 ```sh
 npm install -g kex-git-cli
 ```
 
-The installers download a ready-made program from the
-[latest release](https://github.com/ram-ft/kex/releases/latest) and verify its SHA-256 checksum.
-To work on the CLI itself, run `npm link` in this repository instead.
+Check it with `kex --version`. Update later with the same command. To work on the CLI itself,
+run `npm link` in this repository instead.
 
 **Every project:**
 

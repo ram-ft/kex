@@ -3,23 +3,9 @@
 The command-line tool for [KEX](https://github.com/ram-ft/kex), the self-hosted code platform.
 Link a folder to a KEX repository, then push, pull and switch branches with one word each.
 
-Needs **Git** installed (kex runs Git underneath).
-
 ## Install
 
-**Windows (PowerShell), no Node.js needed:**
-
-```powershell
-irm https://raw.githubusercontent.com/ram-ft/kex/main/install.ps1 | iex
-```
-
-**macOS / Linux, no Node.js needed:**
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/ram-ft/kex/main/install.sh | sh
-```
-
-**With Node.js 18+:**
+Needs [Node.js](https://nodejs.org) 18+ and [Git](https://git-scm.com):
 
 ```sh
 npm install -g kex-git-cli
